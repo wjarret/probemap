@@ -22,19 +22,23 @@ probemap.DEFAULT_MODULES
 | [`reactivity`](#reactivity) | 2 | — |
 | [`seqcontext`](#seqcontext) | 28 | — |
 | [`ringcorr`](#ringcorr) | 3 | RingMapper `.corrs` |
-| [`diffreact`](#diffreact) | — | **not implemented** |
+| [`diffreact`](#diffreact) | 3 | a second condition |
 
-The Task A default set therefore produces **33 feature columns**.
+The Task A default set (`reactivity`, `seqcontext`, `ringcorr`) therefore
+produces **33 feature columns**; the Task B set (`reactivity`,
+`seqcontext`, `diffreact`) produces **33** as well.
 
-!!! warning "The `binding_site` default is not satisfiable"
-    `DEFAULT_MODULES` lists `diffreact` for Task B, but that module is not
-    registered. Requesting it — including via `--task binding_site` — fails:
+!!! warning "The `binding_site` default needs a second condition"
+    `DEFAULT_MODULES` lists `diffreact` for Task B, and `diffreact` cannot be
+    built from one experiment. Pass the comparison table explicitly:
 
+    ```python
+    probemap.featurize(in_cell, task="binding_site", second_condition=cell_free)
     ```
-    error: Unknown feature module 'diffreact'. Registered modules: reactivity,
-    ringcorr, seqcontext. The 'diffreact' module (SPEC 4.4) belongs to Task B
-    and is not implemented in this Task A milestone.
-    ```
+
+    The CLI has no `--second-condition` flag yet, so `--task binding_site`
+    fails there with a message saying exactly that. Use the Python API until
+    it does.
 
 Options are passed per module, keyed by module name:
 
@@ -90,9 +94,10 @@ result.norm_factors   # {'rnasep': 1.37, ...}
     everywhere, and the RNA is listed in
     `result.report.unnormalizable_rnas`.
 
-!!! info "Not implemented"
-    SPEC 4.1 leaves room for a `"winsor_zscore"` method. It is not implemented;
-    asking for it raises a `ProbemapError` listing the available methods.
+!!! info "Only `boxplot` ships"
+    SPEC 4.1 leaves room for a `"winsor_zscore"` method. It is not
+    implemented; asking for it raises a `ProbemapError` listing the available
+    methods.
 
 ---
 
@@ -173,15 +178,41 @@ the profile, or if it is empty.
 
 ## `diffreact`
 
-!!! failure "Not implemented"
-    SPEC 4.4 specifies a `diffreact` module — a simplified deltaSHAPE-style
-    per-nucleotide difference score between two conditions (±protein, ±ligand,
-    in vivo/in vitro), computed as a sliding-window mean difference and
-    standard-score normalized. It is the default third module for **Task B**.
+A simplified deltaSHAPE-style per-nucleotide difference score between two
+conditions (±protein, ±ligand, in vivo/in vitro): a sliding-window mean
+difference, standard-score normalized. It is the default third module for
+**Task B**.
 
-    It is **not implemented** in this Task A milestone. `featurize()` accepts a
-    `second_condition=` argument and `FeatureContext` carries it, but no
-    registered module consumes it.
+| Column | Meaning |
+| --- | --- |
+| `diff_reactivity` | per-nucleotide difference, this condition minus the second |
+| `diff_smoothed` | the same difference averaged over a centered window |
+| `diff_zscore` | `diff_smoothed` standardized |
+
+```python
+features = probemap.featurize(
+    in_cell, modules=["diffreact"], second_condition=cell_free
+)
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `window` | `3` | **Full** width of the smoothing window, in nucleotides. Must be odd. Note that `seqcontext`'s `window` is a *half* width. |
+| `normalize` | `True` | Normalize both conditions before differencing. |
+| `method` | `"boxplot"` | Normalization scheme, as for [`reactivity`](#reactivity). |
+| `zscore_scope` | `"rna"` | `"rna"` standardizes within each RNA; `"global"` over the whole table. |
+
+!!! warning "Both tables must describe the same nucleotides"
+    The second condition is joined on `rna_id` and `position`. A mismatch is
+    an error rather than a silent partial join — equal row counts are not
+    enough, because two files can have the same length and different
+    sequences.
+
+!!! note "What it bought on real data"
+    On the Task B run in `scripts/taskb_demo.py`, `diffreact` adds about
+    **0.01 AUROC** on top of `reactivity` + `seqcontext`. See
+    [Project status](status.md) for why that is probably a confound rather
+    than a bug.
 
 ---
 

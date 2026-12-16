@@ -61,9 +61,11 @@ If the column you name is absent, the error lists the reactivity-like columns it
 did find.
 
 !!! note
-    RNP-MaP is the data source for **Task B**, which is not implemented. You can
-    ingest the profiles today, but there is nothing downstream to do binding-site
-    prediction with them.
+    RNP-MaP is the data source for **Task B**. The binding-site labels it
+    implies are not published anywhere, so they are regenerated from the
+    calling rule by `scripts/rnpmap_call_sites.py`; `scripts/taskb_demo.py`
+    then runs the whole task end to end. Both live outside the package because
+    they are analyses, not API.
 
 ## RingMapper `.corrs`
 

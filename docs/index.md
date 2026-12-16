@@ -15,26 +15,35 @@ modules*; you pick any subset, and the table they produce is a plain
     was uninformative. See [Missing values](missing-values.md). This is the one
     page you should not skip.
 
-## What works today
+## The pipeline
 
-This milestone implements the **Task A (paired vs. unpaired) featurization
-path**, end to end:
+Two tasks, one pipeline: they differ only in what they read and what a label
+means. From `featurize()` onward the code is identical.
+
+![The probemap pipeline](assets/pipeline-light.svg#only-light)
+![The probemap pipeline](assets/pipeline-dark.svg#only-dark)
+
+## What works today
 
 | Stage | Status |
 | --- | --- |
-| Data ingestion ([`probemap.io`](api.md)) | Implemented — ShapeMapper2 profiles, RingMapper `.corrs`, `.shape`/dot-bracket pairs, `.ct` structures, generic CSV/TSV |
-| Feature modules `reactivity`, `seqcontext`, `ringcorr` | Implemented — see [Feature modules](features.md) |
-| Feature module `diffreact` | **Not implemented** (Task B) |
-| Label derivation ([`probemap.labels`](api.md)) | Implemented for Task A |
-| [`featurize()`](api.md) orchestrator | Implemented |
-| [Command line](cli.md) (`probemap-featurize`) | Implemented |
-| `train()`, `ensemble()`, `evaluate()` | **Not implemented** |
-| Task B (binding-site) | **Not implemented** |
-| QC / batch-effect diagnostic (`probemap.qc`) | Implemented — optional, standalone |
+| Data ingestion ([`probemap.io`](api.md)) | ShapeMapper2 profiles, RingMapper `.corrs`, `.shape`/dot-bracket pairs, `.ct` structures, generic CSV/TSV |
+| Feature modules `reactivity`, `seqcontext`, `ringcorr`, `diffreact` | See [Feature modules](features.md) |
+| Label derivation ([`probemap.labels`](api.md)) | Task A, from `.ct` or a dot-bracket column |
+| [`featurize()`](api.md) orchestrator | Including the missing-value accounting |
+| [Command line](cli.md) (`probemap-featurize`) | All three input modes |
+| `train()` | scikit-learn, plus optional AutoGluon |
+| `ensemble()` | Weighted averaging over per-module models |
+| `evaluate()` | Grouped by `rna_id`, AUROC + AUPRC, leakage checked per fold |
+| Reactivity-threshold baseline | `ReactivityThresholdBaseline`, with a direction check |
+| Task B (binding-site) | Runs end to end from Python; the CLI cannot reach it yet |
+| QC / batch-effect diagnostic (`probemap.qc`) | Optional, standalone |
 
-There is no model training in this package yet. `probemap` currently takes you
-*up to* the feature table and stops. See [Project status](status.md) for the
-full boundary between what is built and what is only specified.
+!!! warning "Running is not the same as working"
+    On **Task B the trained model does not beat the trivial baseline** — 0.73
+    against 0.77 AUROC. The pipeline is demonstrated on that task, not
+    validated. [Project status](status.md) gives the numbers for both tasks
+    and says where each one is weak.
 
 ## Install
 
@@ -42,9 +51,13 @@ full boundary between what is built and what is only specified.
 pip install .
 ```
 
-See [Installation](installation.md) — including an important caveat about the
-`pip install git+https://...` form, which **does not currently work** for this
-repository.
+Or straight from GitHub, which is verified in a clean virtualenv:
+
+```bash
+pip install git+https://github.com/wjarret/probemap.git
+```
+
+See [Installation](installation.md).
 
 ## 60-second example
 

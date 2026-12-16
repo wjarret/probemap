@@ -182,8 +182,33 @@ See [Feature modules](features.md) for every option each module accepts.
 
 ## What happens next
 
-Nothing, yet. `probemap` stops at the feature table — `train()`, `ensemble()`
-and `evaluate()` are specified but **not implemented**. To use the table today,
-hand it to scikit-learn yourself, and remember to split by `rna_id` rather than
-by nucleotide, so no RNA spans both train and test. See
-[Project status](status.md).
+Train and score a model, grouped by RNA so no RNA spans both sides of a
+split:
+
+```python
+import probemap
+
+model = probemap.train(
+    features, modules=["reactivity", "seqcontext"], backend="sklearn", fit=False
+)
+report = probemap.evaluate(model, features)
+print(report.format())
+```
+
+`evaluate()` splits by `rna_id` for you and refuses an ungrouped splitter, so
+the leak that inflates every score on this kind of data is not something you
+have to remember to avoid.
+
+Always read the result against the trivial baseline, which `probemap` ships
+for exactly this purpose:
+
+```python
+baseline = probemap.ReactivityThresholdBaseline()
+print(probemap.compare({
+    "model": report,
+    "baseline": probemap.evaluate(baseline, features),
+}))
+```
+
+On Task A the model clears the baseline by about 0.07 AUROC. On Task B it does
+not clear it at all — see [Project status](status.md) for what that means.

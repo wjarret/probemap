@@ -184,8 +184,11 @@ Until it is, you can:
   can represent "unknown" rather than inferring it.
 - **Drop all-filled columns**, as with `reactivity_std_err` above.
 
-!!! warning "Not yet implemented"
+!!! warning "Nothing downstream compensates for the fill"
     A real imputation strategy, and a masking mechanism that would let a model
-    ignore unmeasured positions outright, are both **not implemented**. There
-    is no training code in this package yet either, so nothing downstream
-    currently compensates for the fill.
+    ignore unmeasured positions outright, are both **not implemented**.
+    `train()` and `evaluate()` exist now, but neither knows which cells were
+    filled — they see `0.0` like any other value. `evaluate()` can report a
+    `measured` subset alongside `all` if you pass one, which is the closest
+    thing to a check: if a score moves a lot between the two, the fill is
+    doing work you did not intend.

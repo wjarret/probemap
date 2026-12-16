@@ -1,8 +1,9 @@
 # Project status
 
-`probemap` is at an early milestone. This page is the honest boundary between
-what is built and what is only specified in `SPEC.md`, so you can tell at a
-glance whether the thing you want exists.
+This page is the honest boundary between what is built and what is only
+specified in `SPEC.md`, so you can tell at a glance whether the thing you want
+exists. It also says, plainly, where the results are weak — a feature that
+runs is not the same as a feature that works.
 
 ## Implemented
 
@@ -11,8 +12,9 @@ glance whether the thing you want exists.
 [generic CSV/TSV schema](input-schema.md). All readers return the same standard
 table and leave missing values as NaN.
 
-**Feature modules** — `reactivity`, `seqcontext`, `ringcorr`, plus an open
-registry so you can add your own. See [Feature modules](features.md).
+**Four feature modules** — `reactivity`, `seqcontext`, `ringcorr`, `diffreact`,
+plus an open registry so you can add your own. See
+[Feature modules](features.md).
 
 **Label derivation** (`probemap.labels`) — Task A paired/unpaired labels from
 either a `.ct` file or a dot-bracket `structure` column, with sequence-agreement
@@ -21,50 +23,78 @@ checks.
 **`featurize()`** — the orchestrator, including the missing-value accounting
 described in [Missing values](missing-values.md).
 
-**Command line** — `probemap-featurize`, covering all three input modes. See the
-[CLI reference](cli.md).
+**`train()`** (SPEC 6.1) — scikit-learn backend
+(`HistGradientBoostingClassifier` by default, `random_forest` also available)
+and an optional AutoGluon backend behind the `autogluon` extra. Independent
+(one model per module) and mixed (one model over all columns) strategies.
+
+**`ensemble()`** (SPEC 6.2) — weighted averaging over per-module models, with
+simplex-constrained weight fitting. On the shipped Task A data it **loses** to
+mixed training; see below.
+
+**`evaluate()`** (SPEC 6.3) — cross-validation grouped by `rna_id`, AUROC and
+AUPRC with prevalence reported as the AUPRC chance level, and a per-fold
+leakage check that runs before anything is fitted and refuses ungrouped
+splitters outright.
+
+**Reactivity-threshold baseline** (SPEC 6.4) — `ReactivityThresholdBaseline`,
+plus `check_direction()` to catch an inverted sign.
+
+**Command line** — `probemap-featurize`, covering all three input modes. See
+the [CLI reference](cli.md).
 
 **Batch-effect QC** (`probemap.qc.check_batch_effects()`) — an optional,
-standalone diagnostic that tests whether reactivity distributions differ across
-reagent/batch groups. Not wired into any required code path; call it yourself.
-See the [API reference](api.md).
+standalone diagnostic. Not wired into any required code path; call it yourself.
+
+**Test suite** (SPEC 9) — 664 tests, including bug-injection checks that the
+leakage guard actually fires.
+
+**CI matrix** (SPEC 10) — GitHub Actions, Ubuntu / macOS / Windows × Python
+3.10–3.13, plus an advisory lint job.
 
 ## Not implemented
 
 | Thing | SPEC | Status |
 | --- | --- | --- |
-| `train()` | 6.1 | Not started. No sklearn or AutoGluon backend exists. |
-| `ensemble()` | 6.2 | Not started. |
-| `evaluate()` | 6.3 | Not started. No grouped K-fold, no AUROC/AUPRC. |
-| Reactivity-threshold baseline | 6.4 | Not started. |
-| `diffreact` feature module | 4.4 | Not started. Listed in the Task B default set, so `--task binding_site` fails. |
-| Task B (binding-site) end to end | 3 | Not reachable — `diffreact` is its default module and there is no training code. |
-| `winsor_zscore` normalization | 4.1 | Not started. Only `boxplot` ships. |
-| `n_jobs` / HPC parallelism | 6.1, 8 | Not applicable yet — it belongs on `train()`/`evaluate()`. |
-| SLURM example (`docs/hpc_example.md`) | 8 | Not written. |
-| Test suite | 9 | No tests yet. |
-| CI matrix | 10 | No GitHub Actions workflow yet. |
+| `--second-condition` CLI flag | 4.4 | Missing, so `diffreact` — and therefore `--task binding_site` — is reachable only from the Python API. The error message says so. |
+| `winsor_zscore` normalization | 4.1 | Only `boxplot` ships. Asking for it raises a `ProbemapError` listing what is available. |
+| SLURM example (`docs/hpc_example.md`) | 8 | Not written. `train()` and `evaluate()` both take `n_jobs`. |
+| `mutation_rate` as a feature | 5.1 | Ingested and preserved, but no module reads it. |
 
-`scikit-learn` is already declared as a dependency in anticipation of the
-training backend, but **nothing in the package imports it yet**.
+## What the numbers actually say
 
-## What this means for you
+Both tasks run end to end on real data. That is not the same as either one
+working well.
 
-You can build feature tables today. You cannot train, ensemble or evaluate a
-model with `probemap` — hand `result.frame()` to scikit-learn yourself.
+| | model | SPEC 6.4 baseline | |
+| --- | --- | --- | --- |
+| **Task A** — paired vs unpaired, 22 RNAs | 0.85 | 0.78 | model wins by 0.07 |
+| **Task B** — binding site vs non-site, 3 RNAs | 0.73 | 0.77 | **baseline wins** |
 
-If you do, two things from SPEC 6.3 are worth honoring even though the package
-does not enforce them yet:
+AUROC, cross-validation grouped by `rna_id`. Read these as measured values, not
+constants:
 
-- **Split by RNA, not by nucleotide.** Nucleotides from the same RNA are highly
-  correlated; letting one RNA span both train and test folds leaks structure and
-  inflates your scores. Group by `rna_id`.
-- **Compare against a trivial baseline.** A bare reactivity threshold — predict
-  "paired" below some cutoff, with no learning at all — is a surprisingly strong
-  classifier for Task A. A model that does not beat it has not earned its
-  complexity.
+- **On Task B the modelling has bought nothing.** A reactivity cutoff that
+  learns nothing scores higher than the trained model. `diffreact`, which
+  SPEC 4.4 names the Task B default module, adds about 0.01. The most likely
+  explanation is confounding rather than a code fault — a flexible, exposed
+  nucleotide is both more reactive and more crosslinkable — so the feature
+  that is specifically about protein-dependent change is the one that adds
+  least.
+- **Task B rests on three RNAs**, one of which is 97% of the nucleotides.
+  The fold-to-fold spread (±0.11) is the honest headline, not the mean.
+- **The exact figures move with scikit-learn.** The default splitter shuffles,
+  and `StratifiedGroupKFold` lays the same 22 RNAs out differently across
+  versions, which moves Task A's means by up to 0.010 with the model
+  untouched. For a reproducible number, pass an unshuffled
+  `cv=GroupKFold(n_splits=5)`.
+- **`ensemble()` loses to mixed training here** (0.844 uniform, 0.843 fitted,
+  against 0.848 mixed). It is implemented because SPEC 6.2 asks for it, not
+  because it helps on this data.
 
-And before you trust any number at all, read [Missing values](missing-values.md).
+Before you trust any number at all, read [Missing values](missing-values.md):
+every missing cell is filled with `0.0`, and for Task A that is a value with
+meaning.
 
 ## Known discrepancies with SPEC.md
 
@@ -72,13 +102,17 @@ And before you trust any number at all, read [Missing values](missing-values.md)
   `rna_id,position,nucleotide,reactivity,mutation_rate,std_err` as required. The
   implementation requires only the first four and treats `mutation_rate` and
   `std_err` as optional. The docs follow the implementation.
-- **`mutation_rate` is unused.** It is named in the SPEC schema and preserved on
+- **`mutation_rate` is unused.** Named in the SPEC schema and preserved on
   ingest, but no feature module reads it.
-- **Nothing but the scaffold is in git.** `src/` and `data/` are both
-  untracked; the only pushed commit contains six scaffold files. A fresh clone
-  therefore has neither the package nor the example data.
-- **Install URL.** SPEC 2 gives
-  `pip install git+https://github.com/wjarret/probemap` as the install route.
-  That URL is reachable, but the package source has not been pushed to it, so
-  the install silently produces an empty package. See
-  [Installation](installation.md).
+- **`window` means two different things.** It is a *full* width in `diffreact`
+  and a *half* width in `seqcontext`. Both are documented per module, but the
+  shared name is a trap.
+- **SPEC 5.1 item 3 describes RNP-MaP files incorrectly.** They carry no
+  `Reactivity_profile` or `Std_err` column, and the ± crosslinker conditions
+  are columns of one file rather than separate profiles. No separate reader is
+  needed even so — `read_shapemapper_profile(reactivity_column=...)` reads them
+  unchanged.
+- **Task B labels are not published anywhere.** The binding-site calls SPEC
+  points to exist only as figures without coordinates, so they are regenerated
+  from the RNP-MaP calling rule by `scripts/rnpmap_call_sites.py`, which
+  reproduces 3,741 sites against the paper's 3,766.

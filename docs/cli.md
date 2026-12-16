@@ -88,19 +88,25 @@ error: Choose exactly one input mode: --profile, --shape with --dot, or --table.
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--task {paired,binding_site}` | `paired` | Task whose default module set to use. Ignored when `--modules` is given. |
-| `--modules NAME [NAME ...]` | task default | Modules to run. Available: `reactivity`, `ringcorr`, `seqcontext`. |
+| `--modules NAME [NAME ...]` | task default | Modules to run. Available: `reactivity`, `ringcorr`, `seqcontext`, `diffreact`. |
 | `--window N` | `3` | `seqcontext` half-window in nucleotides. |
 | `--norm-method NAME` | `boxplot` | Reactivity normalization method. Only `boxplot` ships. |
 | `--fill-value F` | `0.0` | Value written into missing cells. See [Missing values](missing-values.md). |
 
-!!! warning "`--task binding_site` does not work"
-    Its default set includes `diffreact`, which is not implemented:
+!!! warning "`--task binding_site` does not work from the CLI yet"
+    The module it needs, [`diffreact`](features.md#diffreact), is implemented
+    — but it requires a second experimental condition to compare against, and
+    there is no flag to supply one:
 
     ```
-    error: Unknown feature module 'diffreact'. Registered modules: reactivity,
-    ringcorr, seqcontext. The 'diffreact' module (SPEC 4.4) belongs to Task B
-    and is not implemented in this Task A milestone.
+    error: The 'diffreact' feature module needs a second experimental condition
+    to compare against, but none was supplied. ... (On the command line this is
+    --second-condition PATH; probemap.cli does not expose that flag yet, so use
+    the Python API until it does.)
     ```
+
+    Task B works from Python today. `scripts/taskb_demo.py` runs it end to end
+    on real data.
 
 ### Output
 

@@ -13,11 +13,32 @@ correlations, `.shape`/dot-bracket pairs, or a
 [generic CSV/TSV](docs/input-schema.md); output comes out as a `pandas`
 DataFrame or a CSV.
 
-**Scope today:** this milestone implements the **Task A (paired vs. unpaired)
-featurization path** — ingestion, three feature modules, label derivation,
-`featurize()`, and a CLI. Model training, ensembling and evaluation are
-specified in `SPEC.md` but **not implemented**. See
-[docs/status.md](docs/status.md).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)"
+            srcset="docs/assets/pipeline-dark.svg">
+    <img src="docs/assets/pipeline-light.svg" width="100%"
+         alt="The probemap pipeline. Task A (what is base-paired?) reads
+              ShapeMapper2 profiles, RingMapper correlations, .ct/.shape/.dot
+              structures or any CSV; Task B (where does protein bind?) reads
+              RNP-MaP tables and an in-cell/cell-free SHAPE-MaP pair. Every
+              reader emits the same standard table of rna_id, position,
+              nucleotide, reactivity and std_err, and each task derives its own
+              labels. From featurize() onward both tasks run identical code:
+              four swappable feature modules, train() on scikit-learn or
+              AutoGluon, and evaluate() under cross-validation grouped by
+              rna_id. Task A scores AUROC 0.85 against a 0.78 baseline; Task B
+              scores 0.73 against a 0.77 baseline, which the baseline wins.">
+  </picture>
+</p>
+
+**Scope today:** the whole path in the diagram above runs — ingestion, four
+feature modules, label derivation, `featurize()`, a CLI, `train()`,
+`ensemble()` and `evaluate()`. Both tasks have been run end to end on real
+data. What that does **not** mean is that the results are good: on Task B a
+reactivity threshold that learns nothing still beats the trained model. See
+[docs/status.md](docs/status.md) for built vs. specified-only, and
+`AGENT_LOG.md` for every measured number.
 
 ## Install
 
@@ -27,13 +48,12 @@ cd probemap
 pip install .
 ```
 
-> [!WARNING]
-> `pip install git+https://github.com/wjarret/probemap.git` — the install
-> command in `SPEC.md` — **does not work yet, and fails silently.** Only the
-> project scaffold has been pushed; `src/` is still untracked, so pip builds an
-> empty wheel and reports success, after which `import probemap` raises
-> `ModuleNotFoundError`. Commit and push `src/` to fix it. Details and the
-> verification in [docs/installation.md](docs/installation.md).
+Installing straight from GitHub also works, and is verified in a clean
+virtualenv on every release:
+
+```bash
+pip install git+https://github.com/wjarret/probemap.git
+```
 
 Verify:
 
@@ -44,7 +64,7 @@ probemap-featurize --help
 
 ## 60-second quickstart
 
-Against the example data in `data/example/` (also still untracked — see the warning above):
+Against the example data in `data/example/`, which ships with the repository:
 
 ```bash
 probemap-featurize \

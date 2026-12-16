@@ -263,15 +263,175 @@ and made no prediction about the then-running agents.
 
 ---
 
+## Wave 2
+
+Launched once the featurizer was verified. File ownership again disjoint;
+`src/probemap/__init__.py` and `features/__init__.py` withheld and wired by the
+orchestrator after all three reported.
+
+| # | Agent | Objective | Files owned | Status |
+|---|---|---|---|---|
+| 5 | Modeling layer | `train()`, `evaluate()`, baseline — SPEC 6 | `train.py`, `evaluate.py`, `baseline.py` | done |
+| 6 | Test suite | pytest + fixtures — SPEC 9 | `tests/` | done |
+| 7 | diffreact | Differential module — SPEC 4.4 | `features/diffreact.py` | done |
+
+---
+
+### Agent 5 — Modeling layer
+
+`train.py` (913), `evaluate.py` (926), `baseline.py` (328). `backend` is
+required via a sentinel, so omitting it raises a `ProbemapError` naming both
+options rather than a bare `TypeError`. Estimator default
+`HistGradientBoostingClassifier`: accepts NaN natively (so a future
+non-filling path needs no change) and ~8x faster than RF here.
+
+**Grouped CV is enforced, not assumed.** `_check_no_leakage()` runs on every
+fold of every call, not behind a flag; ungrouped splitters are refused.
+
+**Results — 22 RNAs, 11,070 nt, prevalence 0.5924, 5-fold StratifiedGroupKFold**
+
+| Model | AUROC mean ± sd | AUPRC |
+|---|---|---|
+| baseline (threshold, no learning) | 0.7809 ± 0.0319 | 0.7904 |
+| model: reactivity only | 0.7773 ± 0.0244 | 0.8015 |
+| model: reactivity + seqcontext | **0.8482 ± 0.0305** | **0.8786** |
+
+Leave-one-RNA-out (22 folds) shows roughly 2x the spread, and is the honest
+headline: baseline 0.7820 ± 0.0647; reactivity 0.7545 ± 0.0970 (range
+0.5333–0.8838); mixed 0.8270 ± 0.0544. Reproduced independently through the
+public API by the orchestrator: identical to 4 dp.
+
+**Finding 1 — the 0.0-fill does not inflate Task A scores; it mildly deflates
+them.** This contradicted the orchestrator's stated hypothesis. Only 3.43% of
+reactivities are missing; their paired rate is 0.5895 against a base rate of
+0.5925; and because every filled row gets `reactivity_norm == 0.0` exactly,
+they form one tied block contributing AUROC of **exactly 0.5000** (measured).
+A pocket of noise, not of fake signal. Measured-only scoring is better by
++0.004 to +0.013. Both slices are now reported unconditionally, since this is a
+property of this dataset rather than a guarantee.
+
+**Finding 2 — a gradient-boosted model on reactivity alone does not beat the
+trivial threshold rule.** 0.7773 vs 0.7809 (5-fold); 0.7545 vs 0.7820 (LORO),
+winning 8 of 22 RNAs, worst case −0.25. The entire gain comes from
+`seqcontext` (19 of 22). This is exactly what SPEC 9's mandatory baseline
+exists to catch: without it, 0.777 would have read as "the model works".
+
+**Honest caveat on the leakage anti-test.** Grouped 0.8408 vs ungrouped 0.8393
+— almost no inflation, because these 30 features carry no RNA identity to
+memorize. Adding an `rna_index` column made the leak appear at once (0.8246 vs
+0.8420). Grouping remains mandatory and the harness detects a leak when the
+feature set exposes one; on *this* feature set it is not what limits the score.
+
+**AutoGluon 1.5.0 was present, so the backend was verified for real:** AUROC
+0.8187 vs sklearn 0.7982 on the same split, through the identical `evaluate()`
+call, 0 fold overlaps. Nothing was pip-installed.
+
+**n_jobs trap, measured:** unbounded HGB OpenMP against 4 fold threads
+oversubscribes and *loses* 42% (15.0s → 21.3s). Bounding the inner fit gives
+5.9s → 2.5s. Guidance: `train(n_jobs = cores // evaluate_n_jobs)`.
+
+**Known wart:** each fold's AutoGluon clone creates a temp model directory and
+`evaluate()` never calls `cleanup()`; a 22-fold run leaves 22 directories.
+
+---
+
+### Agent 6 — Test suite
+
+**356 tests, ~6.3 s.** After wiring: 353 passed, 2 skipped (they self-skip once
+`diffreact` is registered), 1 xfail (the known row-adjacency bug). Green in
+three environments: with SciPy, without SciPy, and with no `PYTHONPATH` (a
+`conftest.py` fallback adds `src/` only when the import fails, so an installed
+copy wins in CI).
+
+`helpers.py` imports **no probemap** — it transcribes ShapeMapper2's
+`find_boxplot_factor` from source and brute-forces seqcontext and ringcorr, so
+no bug can hide behind the check meant to catch it. Fixtures are generated once
+by a seeded script, pinned by SHA-256 in a manifest, and never regenerated at
+test time; determinism uses `random.Random` rather than `numpy.random.Generator`,
+whose stream NumPy may change in a major release.
+
+**22 bug injections**, each applied, tested and reverted with a checksum
+verification; `src/` confirmed byte-identical afterwards. All 22 went red.
+Largest blast radii: seqcontext offsets shifted by one (13 tests), `read_ct`
+reading column 4 instead of 5 (12), the pre-fix normalization (8), `<`/`{`
+treated as unpaired (8).
+
+**The agent corrected the brief twice, after measuring.** The instruction that
+`weeks_set` norm factors "must come back ~1.000" was overstated: they land in
+0.709–1.070 (the file was normalized by a mix of pipeline versions). The test
+asserts every factor in (0.60, 1.20) and spread < 2.0, which goes red on the old
+code (0.349–1.252, spread 3.58x). It also **wrote and then deleted** a third
+normalization test — Spearman rho of factor vs RNA size, 0.38 fixed vs 0.48
+buggy — because it could not separate the two, i.e. the same vacuous-test trap
+the brief warned about. Both negative results are recorded in a comment so
+nobody re-adds them.
+
+**New bugs reported (not fixed — the agent did not own `src/`):**
+
+1. `read_shapemapper_profile` and `read_generic_table` wrap pandas'
+   `FileNotFoundError` into `ParseError` via a broad `except Exception`, so the
+   CLI's friendly `error: no such file` branch **can never fire** for
+   `--profile` or `--table`. Message quality only; exit code is 2 either way.
+2. That same broad `except` would relabel a `MemoryError` or an internal pandas
+   fault as "this file is not a valid TSV".
+3. `read_ringmapper_corrs` parses the declared RNA length but never validates
+   `i`/`j` against it; a corrupt `.corrs` yields no features instead of an error.
+
+**Cross-platform (SPEC 10):** no absolute paths or shell use; `pathlib`
+throughout; the generator writes `newline="\n"` and `tests/.gitattributes`
+marks `data/** -text`, so `core.autocrlf` on Windows cannot rewrite fixture
+bytes and break every SHA-256 in the manifest.
+
+---
+
+### Agent 7 — diffreact (SPEC 4.4)
+
+`features/diffreact.py` (499). Columns: `diff_reactivity` (raw difference),
+`diff_smoothed` (centred sliding-window mean, default 3 nt), `diff_zscore`.
+Reuses `normalize_profile` rather than forking it, so the recently corrected
+normalization cannot drift. No p-values, thresholds or hit-calling anywhere —
+SPEC 1's scope boundary is quoted in the module docstring.
+
+**It caught a silent-failure bug in its own code.** It had relied on
+`merge(suffixes=("","_second"))`, but pandas only suffixes *colliding* columns;
+the profile key-frame had no `nucleotide` column, so the merged column came
+back un-suffixed and **the sequence-alignment check was skipped entirely** — a
+3-nt sequence shift passed clean. Fixed with an explicit rename before the
+merge.
+
+Synthetic verification: planted change gives z = −9.67 at centre against max
+|z| = 0.161 elsewhere; identical conditions give exactly 0.0 with the sd==0
+guard firing; joint vs per-RNA featurization differ by **0.0**; NaN propagates
+through the window and is counted by `featurize`; 6 misalignment modes raise
+with actionable messages.
+
+**API wart worth fixing:** `window=3` means **full width** here but **half
+width** (±3, 7 nt) in `seqcontext`. Same name, same package, different
+semantics. Even windows are rejected and the error explains the difference,
+which mitigates but does not remove the trap.
+
+**Real-data validation outstanding** — no two-condition dataset is committed,
+so the biological calibration (is a 3-nt window right for RNP-MaP footprints?)
+is unverified.
+
+---
+
 ## Open items
 
-| Item | Severity | Owner |
+| Item | Severity | Status |
 |---|---|---|
-| `src/` and `data/` never committed — GitHub install silently installs nothing | **blocking for users** | needs user decision |
-| MVP deadline passed; scope not renegotiated | **needs decision** | user |
-| SPEC 7.1 / 7.2 dataset verification never done | high (blocks Task B) | queued |
-| `--task binding_site` advertises an unregistered module | high | Wave 2 (`diffreact`) |
-| `qc.py` at 937 lines | medium | review |
-| seqcontext windows by row adjacency, not `position` | medium (latent) | queued |
-| CLI error handling too narrow | low | queued |
-| `mutation_rate` ingested but unused | low | queued |
+| ~~`src/` and `data/` never committed~~ | — | **fixed**: pushed, GitHub install verified working in a clean venv |
+| MVP deadline (2026-11-23) passed; scope not renegotiated | **needs decision** | open — user |
+| SPEC 7.1 / 7.2 dataset verification never done | high | open — blocks Task B and `diffreact` real-data validation |
+| ~~`--task binding_site` advertises an unregistered module~~ | — | **fixed**: `diffreact` registered; Task B featurizes end to end |
+| No CI workflow yet (SPEC 10) | high | queued — tests exist and are cross-platform ready |
+| No `ensemble()` yet (SPEC 6.2) | medium | queued — `evaluate()` already accepts an ensemble predictor, tested |
+| `qc.py` 937 / `evaluate.py` 926 / `train.py` 913 lines; package now 5,372 | medium | open — consolidation pass warranted |
+| `window` means full width in `diffreact`, half width in `seqcontext` | medium | open — rename before anyone depends on either |
+| CLI has no `--second-condition` flag, so `diffreact` is Python-API-only | medium | open |
+| AutoGluon fold clones leave temp dirs; `cleanup()` never called | medium | open |
+| seqcontext windows by row adjacency, not `position` | medium (latent) | open — pinned by a strict-xfail test |
+| Broad `except Exception` masks the CLI's friendly missing-file message | low | open |
+| `read_ringmapper_corrs` does not validate `i`/`j` against declared length | low | open |
+| `mutation_rate` ingested but unused | low | open |
+| RNP-MaP profiles (SPEC 5.1 item 3) untested — no fixture | medium | open |

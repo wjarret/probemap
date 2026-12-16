@@ -8,6 +8,7 @@ from a fresh clone with no downloads.
 | [`getting_started.py`](getting_started.py) | The whole pipeline in one command, ~15 seconds. **Start here.** |
 | [`pipeline_steps.py`](pipeline_steps.py) | The same pipeline, stopping at each stage to save what it produced |
 | [`probemap_slurm.sbatch`](probemap_slurm.sbatch) | The same calls submitted as a cluster job (SPEC §8) |
+| [`../environment.yml`](../environment.yml) | Conda/micromamba environment the cluster job expects |
 | [`data/`](data/) | Example datasets in the generic CSV schema |
 
 ```bash

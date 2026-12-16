@@ -74,6 +74,38 @@ To install a specific branch, tag or commit, append `@<ref>`:
 pip install git+https://github.com/wjarret/probemap.git@main
 ```
 
+## Install with conda, mamba or micromamba
+
+`environment.yml` at the repository root builds the *environment*; `pip` then
+puts `probemap` into it. Two steps, because `probemap` is published on neither
+conda-forge nor PyPI:
+
+```bash
+git clone https://github.com/wjarret/probemap.git
+cd probemap
+micromamba create -y -f environment.yml
+micromamba run -n probemap pip install -e .
+```
+
+Swap `micromamba` for `mamba` or `conda` throughout; the file is the same.
+
+Prefer `pip install -e .` from a clone over `pip install git+...` here. The
+wheel ships only `src/probemap`, so installing straight from git gives you the
+library without `data/example/` or `examples/` -- which is what you need if you
+intend to run the examples or `examples/probemap_slurm.sbatch`.
+
+!!! warning "`exec: pip: not found`"
+    A conda environment does not get `pip` unless something asks for it.
+    `environment.yml` does; an environment you built by hand with, say,
+    `micromamba create -n probemap python=3.12` does not, and the install step
+    above then fails with `exec: pip: not found`. Fix it in place:
+
+    ```bash
+    micromamba install -y -n probemap -c conda-forge pip
+    ```
+
+    `micromamba list -n probemap` shows what an environment actually contains.
+
 ## Verify your install
 
 ```bash

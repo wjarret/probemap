@@ -8,8 +8,10 @@
 # examples/getting_started.py, with the parallelism knobs wired to the
 # cores SLURM actually gave the job.
 #
-# Written for U-M Great Lakes (Slurm + Lmod). Three things MUST be
-# changed before this will run; each is marked CHANGE ME below.
+# Written for U-M Great Lakes (Slurm). The environment comes from
+# micromamba, built once on a login node out of environment.yml at the
+# repo root. A few things MUST be changed before this will run; each is
+# marked CHANGE ME below.
 #
 # Submit:      sbatch examples/probemap_slurm.sbatch
 # Watch:       squeue -u $USER          (or: squeue --me)
@@ -48,21 +50,59 @@ set -euo pipefail
 # ---------------------------------------------------------------------
 # 1. Environment
 # ---------------------------------------------------------------------
-# CHANGE ME if your site differs. `module avail python` lists what exists;
-# on Great Lakes `module load python3.10-anaconda` is a common choice.
-module purge
-module load python3.10-anaconda/2023.03
+# Built ONCE on a login node, NOT in this job: building it here would
+# re-solve and re-download the whole stack on every submission and hammer
+# the shared filesystem. From the repo root, one time only:
+#
+#     micromamba create -y -f environment.yml
+#     micromamba run -n probemap pip install -e .
+#
+# CHANGE ME if your environments live somewhere else. Set here rather than
+# inherited from ~/.bashrc, which sbatch does not source dependably.
+export MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/.micromamba}"
 
-# A virtualenv built once on a login node, NOT in this job. Creating it
-# here would reinstall the world on every submission and hammer the shared
-# filesystem. Build it once with:
-#
-#     module load python3.10-anaconda/2023.03
-#     python -m venv ~/envs/probemap
-#     source ~/envs/probemap/bin/activate
-#     pip install git+https://github.com/wjarret/probemap.git
-#
-source ~/envs/probemap/bin/activate
+# CHANGE ME if micromamba is not on PATH in a NON-interactive shell -- for
+# a static binary unpacked into ~/bin, uncomment this. Try `module avail
+# mamba` first, in case your site ships one.
+# export PATH="$HOME/bin:$PATH"
+
+ENV_NAME=probemap
+
+# Note what is deliberately absent: `micromamba activate`. Activation needs
+# the shell hook (`eval "$(micromamba shell hook --shell bash)"`), which a
+# batch job often does not have, and under the `set -e` above that failure
+# kills the job with one cryptic line. Nothing below needs activation.
+if ! command -v micromamba >/dev/null 2>&1; then
+    echo "ERROR: micromamba is not on PATH inside this job." >&2
+    echo "       It is probably set up in ~/.bashrc for interactive" >&2
+    echo "       shells only. Uncomment the PATH line above." >&2
+    exit 1
+fi
+
+# One check, both failure modes: environment missing, or environment there
+# but probemap never installed into it (the `pip: not found` trap -- a
+# conda env has no pip unless the environment.yml asks for it).
+if ! micromamba run -n "$ENV_NAME" python -c "import probemap" 2>/dev/null; then
+    echo "ERROR: env '$ENV_NAME' is missing, or probemap is not installed" >&2
+    echo "       into it. On a LOGIN node, from the repo root:" >&2
+    echo "         micromamba create -y -f environment.yml" >&2
+    echo "         micromamba run -n $ENV_NAME pip install -e ." >&2
+    exit 1
+fi
+
+# Resolve the interpreter once and call it by absolute path below, rather
+# than running `micromamba run ... python` for the real work. `micromamba
+# run` wraps its command in a generated shell script, and betting that a
+# heredoc survives that wrapper is a bet with no upside: a prefix python
+# finds its own site-packages without activation. (Packages that need
+# activation-time variables -- GDAL, PROJ -- would object; numpy, pandas
+# and scikit-learn do not.)
+PY="$(micromamba run -n "$ENV_NAME" python -c 'import sys; print(sys.executable)')"
+if [[ ! -x "$PY" ]]; then
+    echo "ERROR: could not resolve the env interpreter. Got: '${PY}'" >&2
+    echo "       (micromamba may have printed something onto stdout.)" >&2
+    exit 1
+fi
 
 # ---------------------------------------------------------------------
 # 2. Resource budget
@@ -97,7 +137,8 @@ echo "job id      : ${SLURM_JOB_ID:-<none>}"
 echo "node        : $(hostname)"
 echo "cores       : ${CORES}"
 echo "started     : $(date)"
-echo "python      : $(which python)"
+echo "env         : ${ENV_NAME}"
+echo "python      : ${PY}"
 echo "outdir      : ${OUTDIR}"
 echo "=============================================================="
 
@@ -106,7 +147,7 @@ cd "${SLURM_SUBMIT_DIR}"
 # ---------------------------------------------------------------------
 # 4. The actual work
 # ---------------------------------------------------------------------
-python - "$CORES" "$OUTDIR" <<'PYCODE'
+"$PY" - "$CORES" "$OUTDIR" <<'PYCODE'
 import os
 import sys
 from pathlib import Path
@@ -198,9 +239,12 @@ echo "=============================================================="
 #
 # then, on the allocated node:
 #
-#     module load python3.10-anaconda/2023.03
-#     source ~/envs/probemap/bin/activate
-#     python examples/getting_started.py
+#     eval "$(micromamba shell hook --shell bash)"
+#     micromamba activate probemap
+#     python3 examples/getting_started.py
+#
+# Activation is the right call HERE: the hook works fine in a shell you are
+# sitting in. It is only the batch job above that cannot rely on it.
 #
 # For Jupyter, start it on the compute node bound to localhost:
 #

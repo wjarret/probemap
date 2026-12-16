@@ -1,0 +1,50 @@
+# Conda / mamba / micromamba environment for probemap.
+#
+# This file builds the ENVIRONMENT -- Python and the scientific stack. It
+# does NOT install probemap itself, because probemap is published on
+# neither conda-forge nor PyPI. Install it from a clone afterwards:
+#
+#     micromamba create -y -f environment.yml
+#     micromamba run -n probemap pip install -e .
+#
+# Two steps on purpose. A `pip: [-e .]` section here would resolve the dot
+# against whatever directory the solver runs in rather than against this
+# file, which is a confusing failure on a cluster -- exactly where you are
+# least likely to be sitting in the repo root when you build.
+#
+# `pip install -e .` from a clone, not `pip install git+...`: the wheel
+# ships only src/probemap (see [tool.hatch.build.targets.wheel] in
+# pyproject.toml), so installing straight from git gives you the library
+# without data/example/ or examples/.
+#
+# Swap `micromamba` for `mamba` or `conda` throughout; the file is the same.
+name: probemap
+
+channels:
+  - conda-forge
+
+dependencies:
+  # pyproject.toml declares requires-python = ">=3.10", and CI covers
+  # 3.10 through 3.13 on Linux, macOS and Windows. 3.12 is pinned here only
+  # to make repeated builds land on the same interpreter -- any of the four
+  # works, so edit this line freely.
+  - python=3.12
+
+  # Mirrors [project].dependencies in pyproject.toml. Keep the two in step:
+  # pip will silently pull its own copies from PyPI if these drift below
+  # what pyproject requires, leaving you with two numpys in one env.
+  - numpy>=1.23
+  - pandas>=1.5
+  - scikit-learn>=1.1
+
+  # A conda environment does not get pip unless you ask for it, and without
+  # it the `pip install -e .` step above fails with `exec: pip: not found`.
+  - pip
+
+# Not here, deliberately:
+#
+#   dev   (pytest, ruff)      -- `pip install -e ".[dev]"`
+#   docs  (mkdocs + material) -- `pip install -e ".[docs]"`
+#   autogluon                 -- `pip install -e ".[autogluon]"`, hundreds
+#                                of megabytes of torch; see SPEC 10 for why
+#                                it is kept out of the default install.

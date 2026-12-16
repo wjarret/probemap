@@ -26,7 +26,9 @@ dependencies = ["numpy>=1.23", "pandas>=1.5", "scikit-learn>=1.1"]
 
 [project.urls]
 Homepage = "https://github.com/wjarret/probemap"
+Documentation = "https://wjarret.github.io/probemap/"
 Repository = "https://github.com/wjarret/probemap"
+Issues = "https://github.com/wjarret/probemap/issues"
 
 [project.scripts]
 probemap-featurize = "probemap.cli:main"

@@ -59,6 +59,11 @@ from .baseline import (
     ReactivityThresholdBaseline,
     check_direction,
 )
+from .ensemble import (
+    WeightFit,
+    WeightedAverageEnsemble,
+    ensemble,
+)
 from .evaluate import (
     EvaluationReport,
     FoldResult,
@@ -121,6 +126,9 @@ __all__ = [
     "ModelBackend",
     "Predictor",
     "columns_for_modules",
+    "ensemble",
+    "WeightedAverageEnsemble",
+    "WeightFit",
     "evaluate",
     "EvaluationReport",
     "FoldResult",

@@ -4,6 +4,12 @@
 and `scikit-learn`. It is pure Python, so it installs the same way on Windows,
 macOS and Linux.
 
+!!! note "`python3` vs `python`"
+    Commands on this page use `python3`, which macOS and most Linux
+    distributions provide while a bare `python` frequently does not exist.
+    On **Windows**, and inside an **activated virtualenv** on any platform,
+    use `python` instead.
+
 ## Install from a local clone
 
 ```bash
@@ -41,7 +47,7 @@ pip install git+https://github.com/wjarret/probemap.git
     Created wheel for probemap: probemap-0.0.1-py3-none-any.whl size=96591
     Successfully installed probemap-0.0.1 ...
 
-    $ python -c "import probemap; print(probemap.__version__)"
+    $ python3 -c "import probemap; print(probemap.__version__)"
     0.0.1
     ```
 
@@ -71,14 +77,14 @@ pip install git+https://github.com/wjarret/probemap.git@main
 ## Verify your install
 
 ```bash
-python -c "import probemap; print(probemap.__version__)"
+python3 -c "import probemap; print(probemap.__version__)"
 probemap-featurize --help
 ```
 
 Expected output:
 
 ```console
-$ python -c "import probemap; print(probemap.__version__)"
+$ python3 -c "import probemap; print(probemap.__version__)"
 0.0.1
 
 $ probemap-featurize --help
@@ -93,14 +99,14 @@ not around 2 kB.
 ## The console script
 
 Installing the package creates a `probemap-featurize` command on your `PATH`.
-It is exactly equivalent to `python -m probemap.cli`:
+It is exactly equivalent to `python3 -m probemap.cli`:
 
 ```bash
 probemap-featurize --out features.csv --table mydata.csv
-python -m probemap.cli --out features.csv --table mydata.csv   # identical
+python3 -m probemap.cli --out features.csv --table mydata.csv   # identical
 ```
 
-The `python -m` form works from a source checkout too (with `src/` on
+The `python3 -m` form works from a source checkout too (with `src/` on
 `PYTHONPATH`), which is handy before you have installed anything.
 
 ## Optional dependency groups

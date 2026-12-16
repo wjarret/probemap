@@ -5,7 +5,7 @@ probemap-featurize --out FEATURES.csv <input mode> [options]
 ```
 
 `probemap-featurize` is installed with the package. It is exactly equivalent to
-`python -m probemap.cli`, which also works from a source checkout with `src/` on
+`python3 -m probemap.cli`, which also works from a source checkout with `src/` on
 `PYTHONPATH`.
 
 The CLI covers **Task A featurization only**: it ingests raw data, derives

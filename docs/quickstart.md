@@ -5,7 +5,7 @@ Every command on this page was executed against the example data in
 the repository root.
 
 If you have not installed the package yet, see [Installation](installation.md);
-you can also run everything below with `python -m probemap.cli` instead of
+you can also run everything below with `python3 -m probemap.cli` instead of
 `probemap-featurize`.
 
 ## 1. A single RNA, all three Task A modules

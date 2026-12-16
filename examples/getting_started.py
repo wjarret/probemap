@@ -13,11 +13,11 @@ Run it
 ------
 From a clone, without installing anything::
 
-    PYTHONPATH=src python examples/getting_started.py
+    PYTHONPATH=src python3 examples/getting_started.py
 
 Or, once ``pip install .`` has been run::
 
-    python examples/getting_started.py
+    python3 examples/getting_started.py
 
 Options::
 
@@ -56,7 +56,7 @@ except ModuleNotFoundError:  # pragma: no cover - guidance path
     sys.exit(
         "error: probemap is not importable.\n\n"
         "  Run it from the repository root, either as\n"
-        "      PYTHONPATH=src python examples/getting_started.py\n"
+        "      PYTHONPATH=src python3 examples/getting_started.py\n"
         "  or after installing the package with\n"
         "      pip install .\n"
     )
@@ -183,7 +183,10 @@ def main(argv: list[str] | None = None) -> int:
     print("  * Measured results for both tasks:    docs/results.md")
     print("  * Task B on real RNP-MaP data:        scripts/taskb_demo.py")
     print()
-    print("  Try:  python examples/getting_started.py --modules reactivity")
+    # Name the interpreter that is actually running: macOS installs often
+    # have python3 but no bare `python`, so a hardcoded name is wrong there.
+    exe = Path(sys.executable).name
+    print(f"  Try:  {exe} examples/getting_started.py --modules reactivity")
     print("        (one module alone scores about 0.068 AUROC lower)")
     return 0
 

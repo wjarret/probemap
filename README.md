@@ -88,9 +88,13 @@ pip install .
 Verify:
 
 ```bash
-python -c "import probemap; print(probemap.__version__)"
+python3 -c "import probemap; print(probemap.__version__)"
 probemap-featurize --help
 ```
+
+Commands here use `python3`, which is what macOS and most Linux installs
+provide; a bare `python` often does not exist there. On Windows, and inside an
+activated virtualenv on any platform, use `python`.
 
 Requires Python 3.10+. Core dependencies are `numpy`, `pandas` and
 `scikit-learn`; `pip install ".[autogluon]"` adds the optional AutoGluon
@@ -112,13 +116,18 @@ complete and PyPI-ready; publishing is a deliberate hold, not a missing step.
 
 ## Quickstart
 
+More examples, and small ready-to-run datasets in the generic CSV schema, are
+in **[`examples/`](examples/)** — including
+[`pipeline_steps.py`](examples/pipeline_steps.py), which saves the output of
+every pipeline stage so you can inspect what each one did.
+
 ### Example 1 — the whole pipeline, one command
 
 The fastest way in. Reads the shipped 22-RNA dataset, builds features, trains a
 model, cross-validates it grouped by RNA, and scores it against the baseline:
 
 ```bash
-python examples/getting_started.py
+python3 examples/getting_started.py
 ```
 
 ```
@@ -191,7 +200,7 @@ print(result.report)                      # what was filled, and what it distort
 result.frame().to_csv("features.csv", index=False)
 ```
 
-`probemap-featurize` is equivalent to `python -m probemap.cli`, which also works
+`probemap-featurize` is equivalent to `python3 -m probemap.cli`, which also works
 from a source checkout with `src/` on `PYTHONPATH`.
 
 ### Example 3 — Task B on real RNP-MaP data
@@ -200,7 +209,7 @@ Downloads GEO GSE152483, regenerates binding-site labels, and runs
 leave-one-RNA-out cross-validation:
 
 ```bash
-PYTHONPATH=src python scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
+PYTHONPATH=src python3 scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
 ```
 
 This is the example that reports a **negative** result. See
@@ -272,7 +281,7 @@ accepted as the standard. Each claim below is reproducible:
 ```bash
 pip install ".[dev]"
 pytest                               # 667 tests
-PYTHONPATH=src python scripts/smoke_check.py    # 40 independent checks
+PYTHONPATH=src python3 scripts/smoke_check.py    # 40 independent checks
 ```
 
 Full detail, including the reproducibility caveat about fold shuffling across

@@ -49,6 +49,11 @@ standalone diagnostic. Not wired into any required code path; call it yourself.
 **Test suite** (SPEC 9) — 667 tests, including bug-injection checks that the
 leakage guard actually fires.
 
+**SLURM example** (SPEC 8) — `examples/probemap_slurm.sbatch`, a batch
+script running the same `train()`/`evaluate()` calls on a cluster, with the
+`n_jobs` budget derived from `$SLURM_CPUS_PER_TASK`. Includes the
+interactive/Jupyter-on-an-allocation note SPEC 8 asks for.
+
 **CI matrix** (SPEC 10) — GitHub Actions, Ubuntu / macOS / Windows × Python
 3.10–3.13, plus an advisory lint job.
 
@@ -58,7 +63,6 @@ leakage guard actually fires.
 | --- | --- | --- |
 | `--second-condition` CLI flag | 4.4 | Missing, so `diffreact` — and therefore `--task binding_site` — is reachable only from the Python API. The error message says so. |
 | `winsor_zscore` normalization | 4.1 | Only `boxplot` ships. Asking for it raises a `ProbemapError` listing what is available. |
-| SLURM example (`docs/hpc_example.md`) | 8 | Not written. `train()` and `evaluate()` both take `n_jobs`. |
 | `mutation_rate` as a feature | 5.1 | Ingested and preserved, but no module reads it. |
 
 ## What the numbers actually say

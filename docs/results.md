@@ -45,7 +45,7 @@ AUPRC chance level here is the prevalence, 0.5924.
 Reproduce:
 
 ```bash
-python examples/getting_started.py
+python3 examples/getting_started.py
 ```
 
 ## Task B — protein binding site vs. non-site
@@ -94,7 +94,7 @@ Three things worth reading off that table:
 Reproduce (downloads ~GEO archive on first run):
 
 ```bash
-PYTHONPATH=src python scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
+PYTHONPATH=src python3 scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
 ```
 
 ### The real caveat is confounding, not leakage

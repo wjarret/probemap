@@ -10,7 +10,7 @@ Modular machine-learning toolkit for RNA chemical-probing data
 
 | | |
 | --- | --- |
-| **Documentation** | <https://wjarret.github.io/probemap/> |
+| **Documentation** | <https://wjarret.github.io/probemap/> · or read [`docs/`](docs/) in this repo |
 | **Install** | `pip install git+https://github.com/wjarret/probemap.git` — see [why not PyPI](#why-this-is-not-on-pypi) |
 | **Results report** | [Results and verification](docs/results.md) — every measured number, and how it was checked |
 | **Start here** | [`examples/getting_started.py`](examples/getting_started.py) — the whole pipeline in 30 seconds |
@@ -293,9 +293,11 @@ Task A number.
 
 ## Documentation
 
-Full documentation: **<https://wjarret.github.io/probemap/>**
+Full documentation: **<https://wjarret.github.io/probemap/>**, published from
+[`docs/`](docs/) by the [Docs workflow](.github/workflows/docs.yml) on every push
+to `main`. Every page is also readable directly in this repository.
 
-Or build it locally:
+Build it locally:
 
 ```bash
 pip install -e ".[docs]"

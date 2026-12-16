@@ -53,6 +53,7 @@ module for why threads and not processes.
 from __future__ import annotations
 
 import contextlib
+import inspect
 import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
@@ -879,6 +880,21 @@ def train(
                 "estimator_params={'max_iter': 200}."
             )
     else:
+        # Mirror the sklearn branch above. Checked against the signature
+        # rather than caught as a TypeError, so an unrelated TypeError raised
+        # inside the constructor is not relabelled as a bad option name.
+        accepted = {
+            name
+            for name in inspect.signature(AutoGluonBackend.__init__).parameters
+            if name != "self"
+        }
+        unknown = sorted(set(backend_options) - accepted)
+        if unknown:
+            raise ProbemapError(
+                f"The autogluon backend does not take {unknown}. It accepts "
+                f"{sorted(accepted - {'n_jobs'})}. Anything meant for "
+                "AutoGluon's own fit() goes in fit_kwargs={'...': ...}."
+            )
         model_backend = AutoGluonBackend(n_jobs=n_jobs, **backend_options)
 
     model = TrainedModel(

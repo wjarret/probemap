@@ -487,6 +487,18 @@ def _resolve_data(
                     "RNA in training and be graded on the other half, which "
                     "inflates every score."
                 )
+        if GROUP_COLUMN in frame.columns:
+            # `rna_id` names the RNA a nucleotide came from. It is an
+            # identifier, never a feature, and a FeatureTable keeps it in
+            # `.index` rather than `.features` for exactly that reason. The
+            # DataFrame path has to match, or the column reaches the model:
+            # a bare sklearn estimator then dies on `could not convert string
+            # to float`, and -- worse, because it is silent -- a numeric RNA
+            # id becomes a column encoding RNA identity, which is the leak
+            # grouped cross-validation exists to prevent. Dropped whether or
+            # not the group keys were taken from it; an explicit `groups=`
+            # does not make the column a feature.
+            frame = frame.drop(columns=[GROUP_COLUMN])
 
     frame = frame.reset_index(drop=True)
     y = np.asarray(

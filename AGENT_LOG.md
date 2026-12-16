@@ -643,6 +643,115 @@ on a report with no direction in its description.
 
 ---
 
+### Testing the modeling layer
+
+`train.py`, `evaluate.py` and `baseline.py` — 2,167 lines, the part of the
+package that produces every number anyone will quote — had **zero** pytest
+coverage. They now have 215 tests across `tests/test_train.py` (72),
+`tests/test_evaluate.py` (88) and `tests/test_baseline.py` (55). Suite total
+435 -> 664, runtime 15s -> ~40s, no marker needed.
+
+**Leak-freedom is asserted from observed behaviour, not from reading the
+code.** A `SpyPredictor` records the exact row positions of every `fit` and
+`predict`; the tests assert the two sets are disjoint, that no RNA appears on
+both sides, and that the test sets partition the rows exactly once. The
+leakage check is then shown to *fire*: a `LeakingGroupSplitter` wraps a real
+`GroupKFold` and corrupts a chosen fold, and separate tests prove the error
+names the RNA, fires on any fold, and fires **before anything is fitted**.
+
+The strongest test in the suite is
+`test_a_per_rna_memorizer_scores_exactly_chance_under_grouped_cv`: a model
+that learns each RNA's paired-rate and nothing else scores **exactly 0.5**
+through `evaluate`, and **0.80** on a `KFold` split of the same data. The
+second half is what stops the first from being vacuous.
+
+**24 bug injections, 24 went red** — applied by exact string replacement and
+reverted the same way, with per-injection SHA-256 verification. Two initially
+stayed green and both were worth chasing: one `match=` pattern was satisfied
+by the wrong error message, hiding a genuine hole (a fold-1-only RNA check);
+the other injection was a *monotone rescale*, which a rank-based metric is
+legitimately invariant to — the same trap as the Pearson-r check in Agent 1,
+with the agent on the wrong side of it this time. Replaced with a
+non-monotone injection.
+
+### A correction: the pinned numbers are not version-stable
+
+Earlier in this log the metrics were called bit-identical across
+scikit-learn 1.0–1.10. **That is wrong, and the test suite inherited the
+error as a tolerance that was too tight to survive CI.**
+
+`StratifiedGroupKFold(5, shuffle=True, random_state=0)` — the default splitter
+— lays the 22 RNAs out *differently* under scikit-learn 1.7.2 and 1.10.0. The
+model is byte-identical; only which RNAs share a fold changed. Measured on
+`data/example/weeks_set`:
+
+| | sklearn 1.7.2 | sklearn 1.10.0 | drift |
+|---|---|---|---|
+| baseline | 0.7809 | 0.7749 | −0.0060 |
+| reactivity | 0.7773 | 0.7734 | −0.0039 |
+| seqcontext | 0.7753 | 0.7653 | −0.0100 |
+| mixed | 0.8482 | 0.8388 | −0.0094 |
+| seqcontext sd | 0.0281 | 0.0443 | +0.0162 |
+
+Under `GroupKFold(5)`, which does not shuffle, the same runs agree to **six
+decimal places** across both sets (baseline 0.775202, seqcontext 0.766866);
+the fitted models differ only in the 4th decimal, which is the estimator's
+solver rather than the split.
+
+So a number measured with `shuffle=True` pins scikit-learn's RNG as much as it
+pins this package. Three tests were failing on the newer dependency set and
+would have reddened 9 of the 12 CI cells. Fixed by measuring rather than by
+widening until green: tolerances raised to the drift that was actually
+observed (0.015 for means, 0.02 for 5-fold standard deviations), the false
+"0.005 absorbs a split change" claim in `test_baseline.py`'s docstring
+corrected, and **new fixed-split tests added that pin the numbers an order of
+magnitude tighter on an unshuffled `GroupKFold`** — those are the tests that
+pin the model. A seed-sensitivity test was also moved from the 6-RNA
+simulation to the real 22-RNA set: with six groups in three folds, scikit-learn
+1.10 reaches the same layout for every seed, so the test was measuring the
+splitter's degrees of freedom rather than whether `random_state` is wired up.
+
+**What this means for the reported results.** The headline figures stand as
+*measured values*, but fold assignment alone moves AUROC by up to 0.010 on
+this dataset — about a third of the reported standard deviation. The
+conclusion does not move: mixed beats the baseline by +0.067 under 1.7.2 and
++0.064 under 1.10.0, and by +0.068 on the fixed split.
+
+### Two more bugs found in `src/`, both fixed
+
+1. **`evaluate()` handed `rna_id` to the model as a feature.** With a plain
+   DataFrame, `_resolve_data` took the grouping key from the `rna_id` column
+   and then left the column in the design matrix. A bare sklearn estimator
+   died on `could not convert string to float: 'sim_B'` — an sklearn error,
+   not a `ProbemapError`. The silent half is worse: with a *numeric* id the
+   column becomes a feature encoding RNA identity, which is the exact leak
+   grouped CV exists to prevent. Reproduced both ways (pure-noise features
+   scored 0.5380 with the column, 0.4871 without), fixed to match the
+   `FeatureTable` path, which keeps `rna_id` in `.index`. Four regression
+   tests; three go red when the fix is reverted.
+2. **AutoGluon option typos raised a bare `TypeError`.** `time_limi=5` came
+   back as `AutoGluonBackend.__init__() got an unexpected keyword argument`,
+   naming a class the caller never mentioned, while the sklearn branch raised
+   a `ProbemapError` listing what it accepts. Now symmetric — and checked
+   against the signature rather than by catching `TypeError`, so an unrelated
+   `TypeError` from inside the constructor is not relabelled as a bad option
+   name. Three tests; two go red when reverted.
+
+Two further findings were reported and **not** fixed: `_check_no_leakage`'s
+row-overlap branch is unreachable (the group check always fires first — dead
+defence-in-depth, and the reason one injection stayed green), and the `cv=`
+gate tests `"Group" in type(cv).__name__`, so a class merely named that way is
+waved through while a genuinely grouped custom splitter is refused.
+
+**Coverage gaps the agent named rather than papered over:** Task B /
+`binding_site` is covered only as a recorded string; `ringcorr` and
+`diffreact` are never trained on; AutoGluon has one LightGBM fit and no
+coverage of presets, `time_limit` binding, or the temp-dir wart; `n_jobs` is
+tested for effect-free-ness, not for speed; LORO numbers are not pinned;
+`refit=False` is covered for call counts only.
+
+---
+
 ## Open items
 
 | Item | Severity | Status |
@@ -650,11 +759,17 @@ on a report with no direction in its description.
 | ~~`src/` and `data/` never committed~~ | — | **fixed**: pushed, GitHub install verified working in a clean venv |
 | MVP deadline (2026-11-23) passed; scope not renegotiated | **needs decision** | open — user |
 | ~~SPEC 7.1 / 7.2 verification never done~~ | — | **done**: GSE152483 confirmed; labels unpublished but regenerable |
-| **`train`/`evaluate`/`baseline` have ZERO pytest coverage** (2,167 lines) | **high** | open — top Wave 4 item; AUROC verified only by non-durable scratch scripts |
+| ~~`train`/`evaluate`/`baseline` have ZERO pytest coverage~~ | — | **done**: 215 tests, 24/24 bug injections red, suite 435 -> 664 |
+| Pinned metrics move with scikit-learn's fold shuffling (up to 0.010) | medium | **mitigated**: tolerances re-measured, fixed-split pins added; quote the fixed-split numbers for reproducibility |
+| `_check_no_leakage`'s row-overlap branch is unreachable | low | open — dead defence-in-depth |
+| `cv=` gate tests `"Group" in type(cv).__name__` | low | open — per-fold check is the real defence |
+| Task B / `ringcorr` / `diffreact` are untested in `train()` | medium | open — named by the test agent |
 | ~~Task B never trained/evaluated on real data~~ | — | **done**: `scripts/taskb_demo.py`, 3 RNAs, SPEC 6.3 grouping, leakage control at 0.9856 vs 0.7272 reported |
 | **Task B's baseline beats its model under the SPEC grouping** (0.7670 vs 0.7272) | **high** | open — modelling buys nothing on this data |
 | `diffreact` adds ~0.01 AUROC despite being SPEC 4.4's Task B default | medium | open — likely an accessibility confound, not a code fault |
-| ~~`check_direction()` claimed the wrong polarity on a `high_is_positive` baseline~~ | — | **fixed**: verdict now reads the direction from the report |
+| ~~`check_direction()` claimed the wrong polarity on a `high_is_positive` baseline~~ | — | **fixed**: verdict reads the direction from the report; 5 tests |
+| ~~`evaluate()` handed `rna_id` to the model as a feature~~ | — | **fixed**: dropped from the design matrix, 4 tests |
+| ~~AutoGluon option typos raised a bare `TypeError`~~ | — | **fixed**: symmetric with the sklearn branch, 3 tests |
 | Docs may imply ensembling is the better path | medium | open — it is not, on this data |
 | ~~`--task binding_site` advertises an unregistered module~~ | — | **fixed**: `diffreact` registered; Task B featurizes end to end |
 | ~~No CI workflow yet~~ | — | **done**: 13/13 green on run 49703066650 — 3 OS x Python 3.10–3.13, plus lint |

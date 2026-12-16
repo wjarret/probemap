@@ -75,4 +75,5 @@ nav:
   - Feature modules: features.md
   - CLI reference: cli.md
   - API reference: api.md
+  - Results and verification: results.md
   - Project status: status.md

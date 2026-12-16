@@ -46,7 +46,7 @@ the [CLI reference](cli.md).
 **Batch-effect QC** (`probemap.qc.check_batch_effects()`) — an optional,
 standalone diagnostic. Not wired into any required code path; call it yourself.
 
-**Test suite** (SPEC 9) — 664 tests, including bug-injection checks that the
+**Test suite** (SPEC 9) — 667 tests, including bug-injection checks that the
 leakage guard actually fires.
 
 **CI matrix** (SPEC 10) — GitHub Actions, Ubuntu / macOS / Windows × Python

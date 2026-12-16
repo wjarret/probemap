@@ -38,12 +38,17 @@ pip install git+https://github.com/wjarret/probemap.git
 
     ```console
     $ pip install git+https://github.com/wjarret/probemap.git
-    Created wheel for probemap: probemap-0.0.1-py3-none-any.whl size=92358
+    Created wheel for probemap: probemap-0.0.1-py3-none-any.whl size=96591
     Successfully installed probemap-0.0.1 ...
 
     $ python -c "import probemap; print(probemap.__version__)"
     0.0.1
     ```
+
+    The exact wheel size tracks the source tree and grows with it; what
+    matters is that it is tens of kilobytes rather than the ~2 KB of a
+    metadata-only wheel, which is the signature of the empty-package
+    failure described below.
 
     `import probemap`, all 47 public names, the four feature modules and the
     `probemap-featurize` console script all work from that install, and the

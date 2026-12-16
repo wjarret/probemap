@@ -21,7 +21,6 @@
 #SBATCH --job-name=probemap-taskA
 #SBATCH --mail-user=CHANGE_ME@umich.edu
 #SBATCH --mail-type=END,FAIL
-#SBATCH --output=Autogluon_%u_%A_%a.out
 #SBATCH --account=CHANGE_ME
 #SBATCH --partition=standard
 

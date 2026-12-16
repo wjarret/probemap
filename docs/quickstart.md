@@ -4,11 +4,6 @@ Every command on this page was executed against the example data in
 `data/example/`, and the output shown is what it actually printed. Run them from
 the repository root.
 
-!!! note "`data/` is not in git yet"
-    Like `src/`, the `data/` directory is still untracked, so a fresh clone of
-    the GitHub repository will not contain these files. See
-    [Installation](installation.md).
-
 If you have not installed the package yet, see [Installation](installation.md);
 you can also run everything below with `python -m probemap.cli` instead of
 `probemap-featurize`.

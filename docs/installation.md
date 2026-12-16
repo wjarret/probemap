@@ -4,7 +4,7 @@
 and `scikit-learn`. It is pure Python, so it installs the same way on Windows,
 macOS and Linux.
 
-## Install from a local clone (recommended today)
+## Install from a local clone
 
 ```bash
 git clone https://github.com/wjarret/probemap.git
@@ -32,47 +32,36 @@ The project's intended one-line install is:
 pip install git+https://github.com/wjarret/probemap.git
 ```
 
-!!! danger "This does not work yet — and it fails silently"
-    As of this writing, `https://github.com/wjarret/probemap.git` is reachable,
-    but the only commit pushed to `main` contains just the project scaffold
-    (`README.md`, `SPEC.md`, `LICENSE`, `pyproject.toml`, `.gitignore`). The
-    `src/` directory holding the actual `probemap` package has **never been
-    committed or pushed** — it is still untracked in the working tree.
-
-    pip therefore clones a repository with no Python package in it, builds an
-    essentially empty wheel, and reports success:
+!!! success "Verified working"
+    This was checked against the live URL in a clean virtualenv, from a
+    directory containing no `probemap` source:
 
     ```console
     $ pip install git+https://github.com/wjarret/probemap.git
-    Successfully built probemap
-    Successfully installed probemap-0.0.1
+    Created wheel for probemap: probemap-0.0.1-py3-none-any.whl size=92358
+    Successfully installed probemap-0.0.1 ...
 
-    $ python -c "import probemap"
-    ModuleNotFoundError: No module named 'probemap'
+    $ python -c "import probemap; print(probemap.__version__)"
+    0.0.1
     ```
 
-    This was verified by running that exact command against the live URL in a
-    clean virtualenv: pip built a **1,932-byte** wheel containing only metadata.
-    `site-packages/` received `probemap-0.0.1.dist-info` and nothing else — no
-    `probemap/` package, and no `probemap-featurize` script.
+    `import probemap`, all 47 public names, the four feature modules and the
+    `probemap-featurize` console script all work from that install, and the
+    full `featurize()` → `train()` → `evaluate()` path runs on the example
+    data.
 
-    **Until `src/` is committed and pushed, use the local-clone install above.**
+    This has not always been true. Until the `src/` directory was committed,
+    pip cloned a repository with no Python package in it, built a 1,932-byte
+    metadata-only wheel and **reported success**, after which `import probemap`
+    raised `ModuleNotFoundError`. If you are reading an older copy of this page
+    that says the GitHub install is broken, it describes that state; the fix
+    was to commit and push `src/`, and it landed in `7617e15`.
 
-### What will fix it
+To install a specific branch, tag or commit, append `@<ref>`:
 
 ```bash
-git add src pyproject.toml
-git commit -m "Add probemap package source"
-git push
+pip install git+https://github.com/wjarret/probemap.git@main
 ```
-
-Once `src/` is tracked, the git-based install works. This was verified too: a
-clone of the current working tree with `src/` committed, installed with
-`pip install 'git+file:///path/to/probemap'`, produced a **40,170-byte** wheel
-with the **same SHA-256** as `pip install .` from the same tree — and in that
-environment `import probemap`, `from probemap import qc` and the
-`probemap-featurize` console script all work. The GitHub URL differs from that
-test only in transport.
 
 ## Verify your install
 
@@ -92,8 +81,9 @@ usage: probemap-featurize [-h] [--profile PROFILE] [--shape SHAPE] [--dot DOT]
                           ...
 ```
 
-If `import probemap` fails but pip said it succeeded, you almost certainly hit
-the empty-wheel problem described above.
+If `import probemap` fails but pip said it succeeded, check that the wheel pip
+built was not metadata-only — a healthy wheel for this package is around 90 kB,
+not around 2 kB.
 
 ## The console script
 
@@ -114,11 +104,12 @@ The `python -m` form works from a source checkout too (with `src/` on
 | --- | --- | --- |
 | `dev` | `pip install -e ".[dev]"` | `pytest`, `ruff` |
 | `docs` | `pip install -e ".[docs]"` | `mkdocs`, `mkdocs-material`, `mkdocstrings[python]` |
+| `autogluon` | `pip install ".[autogluon]"` | `autogluon.tabular` |
 
 !!! note "`autogluon` extra"
-    SPEC 6.1 describes an optional `autogluon` extra for the heavier HPC
-    training backend. No training backends exist yet, so that extra is **not**
-    declared in `pyproject.toml`.
+    SPEC 6.1's optional AutoGluon training backend. It is a large install
+    (it pulls in torch), so it stays an extra; `backend="sklearn"` needs
+    nothing beyond the base dependencies.
 
 ## Building the documentation
 

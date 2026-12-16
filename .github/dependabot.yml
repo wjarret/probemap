@@ -1,0 +1,13 @@
+# Keeps the pinned action versions in .github/workflows/ from going stale.
+# Actions only -- the Python dependencies in pyproject.toml are deliberately
+# unpinned, so there is nothing for Dependabot to bump there.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
+    labels:
+      - ci

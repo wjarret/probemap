@@ -1,0 +1,103 @@
+# The "separate, slower job" that SPEC §10 allows for the AutoGluon extra.
+#
+# This never runs on push or pull_request. `pip install ".[autogluon]"` pulls
+# torch and the rest of the AutoGluon stack -- hundreds of megabytes and
+# several minutes -- which is exactly what SPEC §10 says to keep out of the
+# base matrix so CI stays fast on all three OSes.
+#
+# Linux only, one Python version. AutoGluon's own metadata is
+# `>=3.10,<3.14`; 3.12 is used here because it is the version with the widest
+# wheel coverage across AutoGluon's transitive dependencies.
+#
+# NOTE: as of this workflow being written, the pytest suite contains no test
+# that imports or exercises AutoGluon at all -- so there is nothing for the
+# base matrix to "skip". The AutoGluon code path is covered only by the inline
+# smoke step below. If AutoGluon tests are added to tests/ later, they must be
+# written to skip when the extra is absent (pytest.importorskip("autogluon")
+# or an equivalent marker), or the base matrix will go red.
+
+name: AutoGluon backend
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays, 06:17 UTC. GitHub disables scheduled workflows after 60 days
+    # without repository activity; re-enable from the Actions tab if that
+    # happens.
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  autogluon:
+    name: autogluon · ubuntu-latest · py3.12
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install probemap with the dev and autogluon extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev,autogluon]"
+
+      - name: Record the resolved dependency versions
+        run: python -m pip list
+
+      - name: Run the test suite with the extra present
+        # The base matrix runs this suite without AutoGluon. Running it again
+        # with AutoGluon installed is what proves the skip logic is a skip and
+        # not a silent pass -- any test that only runs when the extra is
+        # present shows up here as a new passing test.
+        run: python -m pytest -q
+
+      - name: Exercise the AutoGluon backend end to end
+        # train.py's AutoGluon backend is not covered by any test in tests/,
+        # so this is currently the only thing that executes it.
+        shell: python
+        run: |
+          import warnings
+
+          import numpy as np
+
+          from probemap import featurize, io, paired_labels_from_table, train
+
+          warnings.simplefilter("ignore")
+
+          table = io.read_shape_dot_pair(
+              "data/example/weeks_set/weeks_set.shape",
+              "data/example/weeks_set/weeks_set.dot",
+          )
+          labels = paired_labels_from_table(table)
+          features = featurize(table, modules=["reactivity", "seqcontext"])
+
+          model = train(
+              features,
+              labels,
+              task="paired",
+              modules=["reactivity", "seqcontext"],
+              backend="autogluon",
+              time_limit=120,
+          )
+          proba = model.predict_proba(features)[:, 1]
+          print("AutoGluon backend trained:", type(model).__name__)
+          print("in-sample proba range:", float(proba.min()), float(proba.max()))
+
+          assert np.isfinite(proba).all(), "AutoGluon returned non-finite probabilities"
+          assert proba.min() >= 0.0 and proba.max() <= 1.0
+          # A model that cannot beat chance in sample has not actually fit.
+          from sklearn.metrics import roc_auc_score
+
+          auroc = roc_auc_score(np.asarray(labels), proba)
+          print("in-sample AUROC:", auroc)
+          assert auroc > 0.6, f"AutoGluon backend did not fit (in-sample AUROC {auroc})"

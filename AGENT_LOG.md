@@ -416,17 +416,165 @@ is unverified.
 
 ---
 
+## Wave 3
+
+| # | Agent | Objective | Files owned | Status |
+|---|---|---|---|---|
+| 8 | CI | Actions matrix — SPEC 10 | `.github/` | done |
+| 9 | ensemble | Weighted average — SPEC 6.2 | `ensemble.py`, `tests/test_ensemble.py` | done |
+| 10 | Dataset verification | SPEC 7.1 / 7.2 | `docs/datasets.md`, `mkdocs.yml` | done |
+
+---
+
+### Agent 8 — CI
+
+`ci.yml` (3 OS x Python 3.10–3.13), `autogluon.yml` (manual/weekly only, never
+on push), `dependabot.yml`. A `shell: python` step **fails the job if
+`probemap.__file__` resolves under `src/`**, so the installed copy is what gets
+tested — which also catches the metadata-only-wheel failure that broke the
+GitHub install earlier in this session.
+
+**`requires-python = ">=3.10"` was an untested claim; it now holds.** The agent
+installed real interpreters rather than reading source: 3.10.22, 3.11.18,
+3.12.16 and 3.14.6 each give 353 passed, and 3.10 reproduces AUROC
+**0.8482 ± 0.0305** — identical to 4 dp to the 3.13 result. It AST-scanned all
+34 files for post-3.10 features (zero findings) and **planted five violations
+to confirm the scanner could fail**.
+
+**Dependency floors measured, not guessed.** The code spans numpy 1.23–2.5,
+pandas 1.3–3.1 and scikit-learn 1.0–1.10 with bit-identical metrics. Floors now
+declared with margin. The package is already pandas-3.x clean.
+
+**No AutoGluon tests exist** — and more broadly `train.py`, `evaluate.py` and
+`baseline.py` had **zero pytest coverage** at this point (see Open items). The
+base matrix is safe because the suite was verified green in five environments
+without AutoGluon. Note that the main dev environment *has* AutoGluon
+installed, so a local run there never exercises the extra-absent path.
+
+Ruff: 50 findings, **zero pyflakes errors**; lint job left advisory.
+
+**Python 3.10 reached EOL on 2026-10-01.** Kept in the matrix by user decision
+(2026-12-15), on the principle that either CI tests the declared floor or the
+floor is a lie.
+
+---
+
+### Agent 9 — ensemble (SPEC 6.2)
+
+Weights solved on the probability simplex by projected gradient descent with
+the exact Euclidean projection, over **out-of-fold** member probabilities from
+an inner CV **grouped by `rna_id`**. Stacking refused by name. The optimizer
+sees only an `(n_rows, n_models)` probability matrix, never a feature column.
+
+**Result: ensembling loses to concatenation on this data.**
+
+| Model | 5-fold AUROC | LORO AUROC |
+|---|---|---|
+| baseline (threshold) | 0.7809 ± 0.0319 | 0.7820 ± 0.0647 |
+| reactivity only | 0.7773 ± 0.0244 | 0.7545 ± 0.0970 |
+| seqcontext only | 0.7753 ± 0.0281 | 0.7281 ± 0.0744 |
+| **mixed, one `train()` call** | **0.8482 ± 0.0305** | **0.8270 ± 0.0544** |
+| ensemble, uniform | 0.8442 ± 0.0253 | 0.8186 ± 0.0561 |
+| ensemble, fitted | 0.8426 ± 0.0257 | 0.8187 ± 0.0571 |
+
+**This corrected an error the orchestrator introduced.** Wave 2 was summarized
+as "the entire gain comes from `seqcontext`", and that framing went into this
+agent's brief as a premise. It does not replicate. Each module **alone** is no
+better than the trivial baseline, and under LORO `seqcontext` is the *weaker*
+of the two. The +0.07 that mixed training enjoys is **joint information**, and
+no weighted average of two marginal probability surfaces can represent an
+interaction that one tree ensemble learns directly. The fitted weights land
+within 0.08 of uniform in every fold and correctly report there is no weak
+member to down-weight.
+
+**Where fitted weights do earn their keep.** With the baseline added as a third
+member, they drive the reactivity model to **exactly 0.0** — 5 of 5 folds at
+5-fold, **22 of 22** at LORO — keeping only `[baseline ~0.53, seqcontext ~0.47]`.
+The simplex constraint produces genuine sparsity, correctly identifying the
+reactivity GBM as a strictly dominated duplicate of the threshold rule. Recovers
+0.8384 to 0.8442 and lifts the worst LORO fold from 0.721 to 0.746.
+
+**82 tests, 10 verified red by injection.** One injection — skipping the simplex
+projection inside the optimizer — was initially **green**, because a final
+tidying projection on the return value silently repaired an optimizer that had
+stopped enforcing its own constraint. The agent removed that safety net rather
+than keeping a net that hides failures, and added a test whose unconstrained
+optimum sits far outside the simplex. Leak-freedom is asserted from observed
+behaviour via a `SpyPredictor` recording exact rows, not from reading source.
+
+**Docs implication:** any text presenting ensembling as the better path would be
+wrong on this data. `ensemble()` is a SPEC deliverable and a genuinely useful
+diagnostic — it is what revealed the dominated-duplicate relationship — not the
+recommended configuration.
+
+---
+
+### Agent 10 — Dataset verification (SPEC 7.1 / 7.2)
+
+**GSE152483 is CONFIRMED correct**, from the paper's own Data Availability
+statement (PMC7956044) rather than from search. SPEC's "verify before relying"
+caveat can be closed. 61 plain-text files, 17 MB, no BAM/FASTQ.
+
+**SPEC's labelling plan does not work.** The functional-hub calls are published
+**nowhere** — not in GEO, not in the supplementary tables. The XIST repeat
+regions A–F that SPEC names as the positive-label source are drawn as
+rectangles in Figs 4 and S8 with **no nucleotide coordinates published**. SPEC's
+documented fallback (use the paper's supplementary) fails for the same reason.
+
+**Solved by regeneration.** The agent reimplemented the calling rule from the
+paper's Methods: **3,741 sites on human XIST against the paper's 3,766, within
+0.7%** — independently re-run and confirmed by the orchestrator. Preserved as
+`scripts/rnpmap_call_sites.py`, an independent reimplementation because the
+reference tool (`chaseaw/RNPMaPper`, not under `Weeks-UNC`) carries an MIT
+header but ships no LICENSE file and does not run on pandas >= 2.0.
+
+**SPEC 5.1 item 3 is wrong in detail, right in conclusion.** RNP-MaP files carry
+**no** `Reactivity_profile` or `Std_err`; the +/- crosslinker conditions are
+**columns of one file**, not separate profiles with metadata; and the prefixes
+name the experiment and vary per file (`Modified_`/`Untreated_`,
+`SDAUV_`/`UV_Alone_`, `100nMPTBP1_`/`NoProtein_`). No separate reader is needed
+even so — `read_shapemapper_profile(reactivity_column=...)` reads them unchanged.
+
+**`diffreact` ran on real data for the first time** — in-cell vs cell-free XIST,
+19,296 x 33 features, 7 missing values, `diff_zscore` SD 1.00. Note that pair
+measures *structural* change while the labels mark *protein crosslinking*:
+related, not identical, which is correct for a feature.
+
+**A trap, independently verified.** Mouse Xist RNP-MaP and SHAPE-MaP files are
+**both 17,917 rows but hold different sequences** — diverging at position 552,
+with **12,519 of 17,917 positions disagreeing**. Equal row counts hide this from
+a length check and a positional join would silently produce garbage. Human XIST
+joins cleanly. Recorded in the script's docstring.
+
+**RMDB — recommend OUT of scope.** The move is real (`DasLab/rmdb.github.io`,
+CC0 content), but only **435 of 1,024 entries (42%)** carry a real structure;
+the rest are all-dots placeholders, including `TRNAPH_1M7_0000`, the entry a
+spec-reader reaches for first. The archive is 8.5 GB and three RDAT format
+versions are live. The committed 22-RNA benchmark already covers every
+structural class SPEC asks RMDB to supply. Correction to SPEC: `rmdb.stanford.edu`
+is **not** dead — it still serves, as a CNAME to the static mirror.
+
+**Route to Task B on real data** (steps 1–4 verified end to end; step 5 unrun):
+fetch the GEO archive, call sites with the script, featurize in-cell vs
+cell-free, **join on position and assert the sequences agree**, then train and
+evaluate. Class balance ~20% positive — report AUPRC alongside AUROC.
+
+---
+
 ## Open items
 
 | Item | Severity | Status |
 |---|---|---|
 | ~~`src/` and `data/` never committed~~ | — | **fixed**: pushed, GitHub install verified working in a clean venv |
 | MVP deadline (2026-11-23) passed; scope not renegotiated | **needs decision** | open — user |
-| SPEC 7.1 / 7.2 dataset verification never done | high | open — blocks Task B and `diffreact` real-data validation |
+| ~~SPEC 7.1 / 7.2 verification never done~~ | — | **done**: GSE152483 confirmed; labels unpublished but regenerable |
+| **`train`/`evaluate`/`baseline` have ZERO pytest coverage** (2,167 lines) | **high** | open — top Wave 4 item; AUROC verified only by non-durable scratch scripts |
+| Task B never trained/evaluated on real data | high | open — steps 1–4 verified, step 5 unrun |
+| Docs may imply ensembling is the better path | medium | open — it is not, on this data |
 | ~~`--task binding_site` advertises an unregistered module~~ | — | **fixed**: `diffreact` registered; Task B featurizes end to end |
-| No CI workflow yet (SPEC 10) | high | queued — tests exist and are cross-platform ready |
-| No `ensemble()` yet (SPEC 6.2) | medium | queued — `evaluate()` already accepts an ensemble predictor, tested |
-| `qc.py` 937 / `evaluate.py` 926 / `train.py` 913 lines; package now 5,372 | medium | open — consolidation pass warranted |
+| ~~No CI workflow yet~~ | — | **done**: 3 OS x 3.10–3.13; commit held locally, needs a token with `workflow` scope |
+| ~~No `ensemble()` yet~~ | — | **done**: and it measurably LOSES to mixed training here |
+| `ensemble.py` 1,343 / `qc.py` 937 / `evaluate.py` 926 / `train.py` 913; package now ~7,200 lines | medium | open — consolidation pass warranted |
 | `window` means full width in `diffreact`, half width in `seqcontext` | medium | open — rename before anyone depends on either |
 | CLI has no `--second-condition` flag, so `diffreact` is Python-API-only | medium | open |
 | AutoGluon fold clones leave temp dirs; `cleanup()` never called | medium | open |

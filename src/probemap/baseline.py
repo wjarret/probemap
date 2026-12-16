@@ -247,6 +247,23 @@ def _sigmoid(x: np.ndarray) -> np.ndarray:
     return out
 
 
+def _direction_from_description(description: Any) -> str | None:
+    """Recover the rule's direction from a report's model description.
+
+    :meth:`ReactivityThresholdBaseline.describe` ends with the direction in
+    parentheses, so the verdict can name the real polarity instead of
+    assuming one. Returns ``None`` when the description is missing or came
+    from some other model -- better to say nothing about direction than to
+    assert the wrong one.
+    """
+    if not isinstance(description, str):
+        return None
+    for direction in DIRECTIONS:
+        if f"({direction})" in description:
+            return direction
+    return None
+
+
 def check_direction(
     report: Any,
     subset: str = "all",
@@ -312,10 +329,29 @@ def check_direction(
             warnings.warn(message, UserWarning, stacklevel=2)
         return message
 
+    # The polarity clause must come from the rule itself, not from the AUROC.
+    # An above-chance score says nothing about which tail was called positive,
+    # so reporting "low reactivity is the positive class" unconditionally
+    # states the opposite of the truth for a high_is_positive baseline -- the
+    # correct setting for a Task B run where binding exposes a site.
+    direction = _direction_from_description(getattr(report, "model_description", None))
+    if direction == "low_is_positive":
+        polarity = (
+            " Low reactivity is being scored as the positive class, as Task A "
+            "chemistry requires."
+        )
+    elif direction == "high_is_positive":
+        polarity = (
+            " HIGH reactivity is being scored as the positive class "
+            "(direction='high_is_positive'). That is a modelling choice, not "
+            "a chemistry constraint -- confirm it is the one you meant."
+        )
+    else:
+        polarity = ""
+
     return (
         f"Baseline direction OK: mean AUROC {auroc:.4f} (pooled "
-        f"{pooled_auroc:.4f}), {margin:.4f} above chance. Low reactivity is "
-        "being scored as the positive class, as Task A chemistry requires."
+        f"{pooled_auroc:.4f}), {margin:.4f} above chance.{polarity}"
     )
 
 

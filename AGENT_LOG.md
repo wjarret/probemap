@@ -561,6 +561,88 @@ evaluate. Class balance ~20% positive — report AUPRC alongside AUROC.
 
 ---
 
+## Wave 4
+
+Two objectives, launched together: close the modeling layer's test gap, and run
+Task B end to end on real data. This section records the second; the first is
+logged when its agent hands back.
+
+### Task B, end to end on GEO GSE152483
+
+**It runs.** `featurize(..., second_condition=...)` -> `train(task="binding_site")`
+-> `evaluate()` -> `ReactivityThresholdBaseline`, on real RNP-MaP data, under the
+SPEC 6.3 grouping. Task A is no longer the only path exercised on real data.
+Deliverable: `scripts/taskb_demo.py`. No GEO data entered the repo.
+
+**The dataset is three RNAs, not one.** The brief assumed only human XIST had
+the in-cell/cell-free pair that `diffreact` needs. The archive also carries
+mouse RNase P and mouse Rmrp with both a SHAPE-MaP pair and an RNP-MaP table.
+Checked base-by-base, the way the mouse-Xist trap teaches: **325/325 and 275/275
+positions agree**, independently re-verified by the orchestrator against the raw
+files. Mouse Xist stays excluded.
+
+**Two designs, both reported.** `rna` is leave-one-RNA-out over the three RNAs
+-- SPEC 6.3-compliant, and the groups are 18,368 / 323 / 274 nt, so the spread
+is the result and not the mean. `block` holds out contiguous XIST regions and is
+labelled in the output as **not** the SPEC grouping and optimistic relative to a
+held-out RNA.
+
+| design | full model AUROC | SPEC 6.4 baseline | sequence floor | diffreact added |
+|---|---|---|---|---|
+| `rna` (SPEC 6.3) | 0.7272 +/- 0.1060 | **0.7670** | 0.6336 | +0.0139 |
+| `block` (not SPEC) | 0.7568 +/- 0.0217 | 0.6934 | 0.7193 | +0.0044 |
+
+Per fold, full model, `rna`: HsXIST 0.6052 (n=18,368, trained on 597 nt) ·
+MmRNaseP 0.7793 (n=323) · MmRmrp 0.7969 (n=274). Labels reproduce the verified
+record exactly: 3,741 / 25 / 34 sites. Design matrix 18,965 x 33, prevalence
+0.2004. **Every number above re-run by the orchestrator from the committed
+script and reproduced exactly.**
+
+**Three results worth stating plainly, none of them flattering:**
+
+1. **Under the correct grouping the baseline wins.** A reactivity cutoff with no
+   learning scores 0.7670 against the model's 0.7272. By SPEC 6.4's own
+   standard the modelling has bought nothing on this data.
+2. **`diffreact` adds essentially nothing** (+0.0139, sd 0.11; +0.0044 under
+   `block`) despite SPEC 4.4 naming it the Task B default module.
+3. **The threat here is confounding, not leakage.** The predictive direction is
+   *high* in-cell SHAPE reactivity, and shared accessibility explains that
+   without any protein-binding detection: a flexible, exposed nucleotide is both
+   more 1M7-reactive and more SDA-crosslinkable. Tellingly, the one feature
+   specifically about protein-dependent change is the one that adds least.
+
+**The leakage control is the strongest part of the design.** `diffreact` run on
+the labels' own columns (SDAUV vs UV_Alone) scores **0.9856 +/- 0.0069** — about
+0.23 AUROC above anything reported. It is printed as a positive control, never
+as a result, and it calibrates the script's >0.95 sanity line instead of leaving
+that threshold a guess. A runtime guard (`_assert_not_circular`) refuses any
+feature table carrying a label column on the reported runs.
+
+**A caveat the script states about itself:** the RNP-MaP calling rule thresholds
+each nucleobase differently, so positive rate varies by base *by construction*
+(A 26.4%, U 23.6%, G 15.7%, C 10.9%). The seqcontext-only row is therefore
+reported as a sequence floor, and the chemistry is judged by what it adds on top.
+
+**Verdict: demonstrated, not validated.** Making it a biological result needs
+more RNAs carrying both assays (this archive has three), or an orthogonal label
+source — the paper's eCLIP sites on XIST would remove the per-base artefact and
+the SDA-chemistry confound at once — plus an accessibility control.
+
+### A bug the Task B run found in `src/`
+
+`check_direction()` in `src/probemap/baseline.py` closed every above-chance
+verdict with *"Low reactivity is being scored as the positive class, as Task A
+chemistry requires."* The function reads only the AUROC, which says nothing
+about which tail was called positive, so on the `direction="high_is_positive"`
+baseline that Task B requires it stated the exact opposite of the truth. The
+agent reported it rather than patching `src/` from a script; the orchestrator
+fixed it: a helper recovers the direction from `report.model_description` and
+the verdict now names the real polarity, or says nothing about polarity when the
+report did not come from a threshold baseline. Verified on both directions and
+on a report with no direction in its description.
+
+---
+
 ## Open items
 
 | Item | Severity | Status |
@@ -569,10 +651,13 @@ evaluate. Class balance ~20% positive — report AUPRC alongside AUROC.
 | MVP deadline (2026-11-23) passed; scope not renegotiated | **needs decision** | open — user |
 | ~~SPEC 7.1 / 7.2 verification never done~~ | — | **done**: GSE152483 confirmed; labels unpublished but regenerable |
 | **`train`/`evaluate`/`baseline` have ZERO pytest coverage** (2,167 lines) | **high** | open — top Wave 4 item; AUROC verified only by non-durable scratch scripts |
-| Task B never trained/evaluated on real data | high | open — steps 1–4 verified, step 5 unrun |
+| ~~Task B never trained/evaluated on real data~~ | — | **done**: `scripts/taskb_demo.py`, 3 RNAs, SPEC 6.3 grouping, leakage control at 0.9856 vs 0.7272 reported |
+| **Task B's baseline beats its model under the SPEC grouping** (0.7670 vs 0.7272) | **high** | open — modelling buys nothing on this data |
+| `diffreact` adds ~0.01 AUROC despite being SPEC 4.4's Task B default | medium | open — likely an accessibility confound, not a code fault |
+| ~~`check_direction()` claimed the wrong polarity on a `high_is_positive` baseline~~ | — | **fixed**: verdict now reads the direction from the report |
 | Docs may imply ensembling is the better path | medium | open — it is not, on this data |
 | ~~`--task binding_site` advertises an unregistered module~~ | — | **fixed**: `diffreact` registered; Task B featurizes end to end |
-| ~~No CI workflow yet~~ | — | **done**: 3 OS x 3.10–3.13; commit held locally, needs a token with `workflow` scope |
+| ~~No CI workflow yet~~ | — | **done**: 13/13 green on run 49703066650 — 3 OS x Python 3.10–3.13, plus lint |
 | ~~No `ensemble()` yet~~ | — | **done**: and it measurably LOSES to mixed training here |
 | `ensemble.py` 1,343 / `qc.py` 937 / `evaluate.py` 926 / `train.py` 913; package now ~7,200 lines | medium | open — consolidation pass warranted |
 | `window` means full width in `diffreact`, half width in `seqcontext` | medium | open — rename before anyone depends on either |

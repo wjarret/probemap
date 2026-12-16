@@ -8,6 +8,7 @@ from a fresh clone with no downloads.
 | [`getting_started.py`](getting_started.py) | The whole pipeline in one command, ~15 seconds. **Start here.** |
 | [`pipeline_steps.py`](pipeline_steps.py) | The same pipeline, stopping at each stage to save what it produced |
 | [`probemap_slurm.sbatch`](probemap_slurm.sbatch) | The same calls submitted as a cluster job (SPEC §8) |
+| [`update_env.sh`](update_env.sh) | Builds or refreshes that environment on a cluster, and proves it works |
 | [`../environment.yml`](../environment.yml) | Conda/micromamba environment the cluster job expects |
 | [`data/`](data/) | Example datasets in the generic CSV schema |
 
@@ -18,6 +19,34 @@ python3 examples/pipeline_steps.py         # step by step, writes 8 files
 
 > On macOS there is usually no bare `python` — use `python3`. Inside an
 > activated virtualenv either name works.
+
+## On a cluster
+
+`update_env.sh` is idempotent -- run it after every `git pull`, on a **login
+node**, and it does only what is needed:
+
+```bash
+./examples/update_env.sh              # pull, sync the env, reinstall, verify
+./examples/update_env.sh --recreate   # delete the environment and rebuild it
+./examples/update_env.sh --no-pull    # skip the git pull
+```
+
+It creates the environment from [`../environment.yml`](../environment.yml) if
+it is missing and updates it if not, repairs a missing `pip`, reinstalls
+`probemap` editable, prints the versions it ended up with, and creates `logs/`
+-- which Slurm will not create for you, and whose absence kills the job before
+it can say why.
+
+Then submit, from the repository root:
+
+```bash
+sbatch --account=<your account> --mail-user=<uniqname>@umich.edu \
+       examples/probemap_slurm.sbatch
+```
+
+Passing those two as **command-line flags** overrides the `#SBATCH` lines in
+the script and leaves your working tree clean, so `git pull` never conflicts
+with per-machine settings and your account never lands in a commit.
 
 ## The datasets
 

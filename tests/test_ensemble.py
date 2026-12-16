@@ -134,9 +134,22 @@ class ColumnPredictor:
     on a learner's behaviour. ``fit`` only records what it was shown.
     """
 
-    def __init__(self, column: str, invert: bool = False, trace: list | None = None):
+    def __init__(
+        self,
+        column: str,
+        invert: bool = False,
+        trace: list | None = None,
+        center: float | None = None,
+    ):
         self.column = column
         self.invert = invert
+        # Where to centre the logistic squash. None means "the median of
+        # whatever batch I am handed", which is NOT comparable across folds:
+        # each fold gets a different centre, so pooling out-of-fold
+        # probabilities mixes differently-calibrated scores and depresses the
+        # pooled AUROC. Pass an explicit centre whenever a test pools
+        # predictions across folds.
+        self.center = center
         self.trace = [] if trace is None else trace
         self.classes_ = np.array([0, 1])
         self.is_fitted = False
@@ -159,13 +172,14 @@ class ColumnPredictor:
         )
         values = pd.to_numeric(X[self.column], errors="coerce").to_numpy(float)
         values = np.nan_to_num(values, nan=0.0)
-        positive = 1.0 / (1.0 + np.exp(-(values - np.median(values))))
+        centre = np.median(values) if self.center is None else self.center
+        positive = 1.0 / (1.0 + np.exp(-(values - centre)))
         if self.invert:
             positive = 1.0 - positive
         return np.column_stack([1.0 - positive, positive])
 
     def clone_unfitted(self):
-        return ColumnPredictor(self.column, self.invert, self.trace)
+        return ColumnPredictor(self.column, self.invert, self.trace, self.center)
 
 
 class OracleOnRows:
@@ -699,7 +713,12 @@ def test_weight_fitting_does_not_reward_an_in_sample_memorizer(sim_featurized):
     frame["signal"] = np.where(labels.to_numpy(), 1.5, -1.5)
 
     combined = ensemble(
-        [OracleOnRows(), ColumnPredictor("signal")],
+        # center=0.0: `signal` is +/-1.5, so a per-batch median flips sign with
+        # each fold's prevalence, making the pooled out-of-fold AUROC depend on
+        # how the splitter happens to assign RNAs. That changed between
+        # scikit-learn 1.7 and 1.10 and broke this test on CI while it passed
+        # locally. A fixed centre measures the member, not the splitter.
+        [OracleOnRows(), ColumnPredictor("signal", center=0.0)],
         weights="fitted",
         groups=groups,
         n_splits=3,

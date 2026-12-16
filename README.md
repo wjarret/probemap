@@ -1,5 +1,7 @@
 # probemap
 
+[![CI](https://github.com/wjarret/probemap/actions/workflows/ci.yml/badge.svg)](https://github.com/wjarret/probemap/actions/workflows/ci.yml)
+
 Modular machine-learning toolkit for RNA chemical-probing data
 (SHAPE-MaP, RING-MaP, RNP-MaP).
 

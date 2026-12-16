@@ -71,6 +71,7 @@ nav:
   - Input formats:
       - Generic CSV/TSV schema: input-schema.md
       - Other supported formats: input-formats.md
+  - Datasets: datasets.md
   - Feature modules: features.md
   - CLI reference: cli.md
   - API reference: api.md

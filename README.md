@@ -1,7 +1,6 @@
 # probemap
 
 [![CI](https://github.com/wjarret/probemap/actions/workflows/ci.yml/badge.svg)](https://github.com/wjarret/probemap/actions/workflows/ci.yml)
-[![Docs](https://github.com/wjarret/probemap/actions/workflows/docs.yml/badge.svg)](https://github.com/wjarret/probemap/actions/workflows/docs.yml)
 [![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

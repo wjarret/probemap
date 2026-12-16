@@ -9,18 +9,22 @@ from __future__ import annotations
 
 from ..errors import UnknownModuleError
 from .base import FeatureContext, FeatureModule
+from .diffreact import DiffReactModule
 from .reactivity import ReactivityModule
 from .ringcorr import RingCorrModule
 from .seqcontext import SeqContextModule
 
 _REGISTRY: dict[str, FeatureModule] = {
     module.name: module
-    for module in (ReactivityModule(), SeqContextModule(), RingCorrModule())
+    for module in (
+        ReactivityModule(),
+        SeqContextModule(),
+        RingCorrModule(),
+        DiffReactModule(),
+    )
 }
 
 #: Default module sets per task (SPEC 4, "Default module sets").
-#: ``diffreact`` is the third Task B module and is not implemented in this
-#: Task A milestone, so the Task B default is listed but not yet satisfiable.
 DEFAULT_MODULES: dict[str, list[str]] = {
     "paired": ["reactivity", "seqcontext", "ringcorr"],
     "binding_site": ["reactivity", "seqcontext", "diffreact"],
@@ -38,14 +42,8 @@ def get_module(name: str) -> FeatureModule:
         return _REGISTRY[name]
     except KeyError:
         known = ", ".join(sorted(_REGISTRY))
-        extra = ""
-        if name == "diffreact":
-            extra = (
-                " The 'diffreact' module (SPEC 4.4) belongs to Task B and is not "
-                "implemented in this Task A milestone."
-            )
         raise UnknownModuleError(
-            f"Unknown feature module {name!r}. Registered modules: {known}.{extra}"
+            f"Unknown feature module {name!r}. Registered modules: {known}."
         ) from None
 
 
@@ -69,6 +67,7 @@ def register_module(module: FeatureModule) -> None:
 __all__ = [
     "FeatureContext",
     "FeatureModule",
+    "DiffReactModule",
     "ReactivityModule",
     "RingCorrModule",
     "SeqContextModule",

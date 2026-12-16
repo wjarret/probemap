@@ -1,0 +1,17 @@
+# tests/data/manifest.json records the SHA-256 of every simulated fixture, and
+# tests/test_fixtures.py checks those hashes against the bytes on disk. Git
+# must therefore not rewrite line endings in this directory on checkout --
+# with core.autocrlf=true on Windows it otherwise would, and every fixture
+# hash would mismatch for reasons that have nothing to do with the package.
+#
+# tests/data/generate_fixtures.py writes with newline="\n" for the same
+# reason, so a regeneration on Windows reproduces the committed bytes.
+data/** -text
+data/*.csv -text
+data/*.txt -text
+data/*.ct -text
+data/*.dot -text
+data/*.shape -text
+data/*.corrs -text
+data/manifest.json -text
+data/malformed/** -text

@@ -54,7 +54,28 @@ from .labels import (
     paired_labels_from_ct,
     paired_labels_from_table,
 )
+from .baseline import (
+    DEFAULT_THRESHOLD,
+    ReactivityThresholdBaseline,
+    check_direction,
+)
+from .evaluate import (
+    EvaluationReport,
+    FoldResult,
+    MetricSet,
+    compare,
+    evaluate,
+    groups_overlap_table,
+    measured_mask,
+)
 from .qc import BatchEffectReport, check_batch_effects
+from .train import (
+    ModelBackend,
+    Predictor,
+    TrainedModel,
+    columns_for_modules,
+    train,
+)
 
 __version__ = "0.0.1"
 
@@ -94,4 +115,20 @@ __all__ = [
     # qc (optional diagnostic, SPEC 5.2 -- not wired into any pipeline)
     "check_batch_effects",
     "BatchEffectReport",
+    # train / evaluate / baseline (SPEC 6)
+    "train",
+    "TrainedModel",
+    "ModelBackend",
+    "Predictor",
+    "columns_for_modules",
+    "evaluate",
+    "EvaluationReport",
+    "FoldResult",
+    "MetricSet",
+    "measured_mask",
+    "compare",
+    "groups_overlap_table",
+    "ReactivityThresholdBaseline",
+    "check_direction",
+    "DEFAULT_THRESHOLD",
 ]

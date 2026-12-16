@@ -1,0 +1,111 @@
+{
+  "batch": {
+    "n_rows": 1320,
+    "reagents": [
+      "1M7",
+      "DMS",
+      "NAI"
+    ],
+    "rnas_per_reagent": 2,
+    "rows_per_rna": 220,
+    "shifted_reagent": "DMS"
+  },
+  "focus_rna": "sim_D",
+  "generator": "tests/data/generate_fixtures.py",
+  "n_rnas": 6,
+  "rnas": {
+    "sim_A": {
+      "boxplot_branch": "lt100",
+      "brackets": "()",
+      "length": 40,
+      "missing": 6,
+      "paired": 8,
+      "sequence_head": "GCCAGAGACAUU",
+      "structure_head": "....((((....",
+      "unpaired": 32,
+      "usable": 34
+    },
+    "sim_B": {
+      "boxplot_branch": "lt100",
+      "brackets": "()",
+      "length": 72,
+      "missing": 7,
+      "paired": 42,
+      "sequence_head": "UUGCAAGUACCU",
+      "structure_head": "..((((((((..",
+      "unpaired": 30,
+      "usable": 65
+    },
+    "sim_C": {
+      "boxplot_branch": "lt100",
+      "brackets": "()",
+      "length": 96,
+      "missing": 9,
+      "paired": 50,
+      "sequence_head": "AGAUCGACGAAA",
+      "structure_head": "....(((((((.",
+      "unpaired": 46,
+      "usable": 87
+    },
+    "sim_D": {
+      "boxplot_branch": "ge100",
+      "brackets": "()",
+      "length": 130,
+      "missing": 10,
+      "paired": 62,
+      "sequence_head": "UCCUCAGGAAAG",
+      "structure_head": "...((((.....",
+      "unpaired": 68,
+      "usable": 120
+    },
+    "sim_E": {
+      "boxplot_branch": "ge100",
+      "brackets": "<>",
+      "length": 180,
+      "missing": 14,
+      "paired": 110,
+      "sequence_head": "ACACGACAUUGG",
+      "structure_head": "....<<<<<<..",
+      "unpaired": 70,
+      "usable": 166
+    },
+    "sim_F": {
+      "boxplot_branch": "ge100",
+      "brackets": "{}",
+      "length": 260,
+      "missing": 18,
+      "paired": 154,
+      "sequence_head": "UCCACCUGUGGU",
+      "structure_head": "..{{{{...}}}",
+      "unpaired": 106,
+      "usable": 242
+    }
+  },
+  "seed": 20261215,
+  "sha256": {
+    "malformed/duplicate_positions.csv": "d28a455497b306687a4a520b2e2f12ca658e690d8ae712948b2ca2e030ea5c90",
+    "malformed/length_mismatch.ct": "da0c40578f28338cc9e939dcfb95e6c2937e6a52a499f00a7de74a0c51989b2f",
+    "malformed/length_mismatch.dot": "d37eb61c0c241c5392bd3ff5f40354b0b6f4a691cec67cad1ddd98a1d0c4426c",
+    "malformed/length_mismatch.shape": "7a298e1673152af424e5e56cb0b2c502b392051589509383c82e573862973fa0",
+    "malformed/missing_columns.csv": "366ddb138456099ac587a70b43fcf3474da1d54fc3f42c6e22d9a6adf59d1044",
+    "malformed/missing_zij.corrs": "5d467144f8f291cbaba8903ee18d099e016a8a925bada412ea93afed96bdfe40",
+    "malformed/no_header.ct": "a3fad676c9b822d4026561735e6af067281178afa1ae7820458cb7fc9d7ad5ac",
+    "malformed/no_preamble.corrs": "40f4f01150631dd6d2d5bd4c698a72e93fe1fa40f1fce04ee7e1adf36140df20",
+    "malformed/no_reactivity_column.txt": "f3ddebd5e7d9613194da26298b6a6dcce84be646246fc7757a2856286ce0a889",
+    "malformed/no_records.dot": "ba2f1a2ed5ca0f4c6a0356305cb30aaf639062bf81d6e862050ca2a56360a1ee",
+    "malformed/no_sequence_column.txt": "e341d94a4bf0f7163584135e510cc651afac4de06fb5c8892f48af143c3d05e0",
+    "malformed/short_row.ct": "e5b2faa4b6ac41ba6b32c4f3dae3f2675d7d1b26586005fef3ae86f931d31064",
+    "malformed/single_line.dot": "3f6349e813ac941e82e0c36dec9ec87bd17aafc96a984d838d25d2cb2c1d81e5",
+    "sim.corrs": "49f0e32c8b71729ab1b3ba3ed8291dd712ed38452a39877de984df439022230c",
+    "sim.ct": "20410405b05b16ceaefd3d0bdfb87bb5f82e2e3ce44a6054ef194943c2e1ffc6",
+    "sim.dot": "66e44cac87ab3ec7e596817de293d88d18b532975fcc11d5919e268e0535c843",
+    "sim.shape": "f1f5f52d9ff2600295afe9513437653686dbe1279ea60a023230229529a39e9e",
+    "sim_batch.csv": "b17bb282f383948ea9b3b468da71839396e03479af63d11b4cc7affab9088b58",
+    "sim_batch_null.csv": "736e9fd89b877b617c7812751eae6051ae344c7647be490102e4a65e45a1bc79",
+    "sim_profile.txt": "88a8c985f3336f1297e9ef2edd2a1ccaf04860001bac59c7adbd0d27280494df",
+    "sim_profiles.csv": "41b2a4f9c6a1e88a31aad18cf63960e4fdcf13f513de6f10fa243eac7341cc06"
+  },
+  "total_nucleotides": 778,
+  "total_paired": 426,
+  "total_usable": 714
+}

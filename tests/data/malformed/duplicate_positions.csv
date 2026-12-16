@@ -1,0 +1,4 @@
+rna_id,position,nucleotide,reactivity
+sim_X,1,A,0.4
+sim_X,2,C,0.9
+sim_X,2,C,0.7

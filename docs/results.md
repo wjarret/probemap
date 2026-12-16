@@ -161,6 +161,17 @@ RNAs to folds **differently across scikit-learn versions** — measured drift up
 deviation. The model is unchanged; only fold membership moves.
 
 Every Task A figure on this page therefore uses the unshuffled
-`GroupKFold(n_splits=5)`, which agrees to **six decimal places** across both
-versions. The conclusion is stable either way: mixed beats the baseline by +0.067
-under 1.7.2, +0.064 under 1.10.0, and +0.068 on this fixed split.
+`GroupKFold(n_splits=5)`. That fixes the folds, and the baseline becomes exactly
+reproducible — but it does not make the *model* bit-identical, because the
+estimator has its own version-to-version drift:
+
+| On the same fixed split | scikit-learn 1.7.2 | scikit-learn 1.10.0 |
+| --- | ---: | ---: |
+| baseline | 0.7752 | 0.7752 |
+| `reactivity` + `seqcontext` | 0.8432 | 0.8420 |
+| **margin over baseline** | **+0.0680** | **+0.0668** |
+
+The baseline is identical to four decimal places, which is the split doing its
+job. The remaining 0.0012 is `HistGradientBoostingClassifier` itself. Figures on
+this page were measured on 1.7.2; expect the model column to move in the third
+decimal on a fresh install, and the conclusion not to move at all.

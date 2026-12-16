@@ -144,6 +144,11 @@ python examples/getting_started.py
     The model beats the baseline by +0.0680 AUROC.
 ```
 
+Captured on scikit-learn 1.7.2. The baseline is identical on any version,
+because the split is unshuffled; the *model* figure moves by about 0.001 with
+scikit-learn's own version (0.8420 on 1.10.0, so +0.0668). See the
+[reproducibility caveat](docs/results.md#a-caveat-on-reproducibility).
+
 Try `--modules reactivity` to see a single module alone fall back to roughly
 baseline performance, or `--out features.csv` to keep the table.
 

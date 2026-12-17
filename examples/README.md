@@ -8,6 +8,7 @@ from a fresh clone with no downloads.
 | [`getting_started.py`](getting_started.py) | The whole pipeline in one command, ~15 seconds. **Start here.** |
 | [`pipeline_steps.py`](pipeline_steps.py) | The same pipeline, stopping at each stage to save what it produced |
 | [`probemap_slurm.sbatch`](probemap_slurm.sbatch) | The same calls submitted as a cluster job (SPEC §8) |
+| [`make_figures.py`](make_figures.py) | ROC, precision-recall and model-vs-baseline figures (needs the `plots` extra) |
 | [`update_env.sh`](update_env.sh) | Builds or refreshes that environment on a cluster, and proves it works |
 | [`../environment.yml`](../environment.yml) | Conda/micromamba environment the cluster job expects |
 | [`data/`](data/) | Example datasets in the generic CSV schema |
@@ -19,6 +20,35 @@ python3 examples/pipeline_steps.py         # step by step, writes 8 files
 
 > On macOS there is usually no bare `python` — use `python3`. Inside an
 > activated virtualenv either name works.
+
+## Figures
+
+probemap itself draws nothing -- `matplotlib` is an optional extra, not a
+dependency, because a library other code imports should not drag a plotting
+stack along. `make_figures.py` is where the plotting lives:
+
+```bash
+pip install -e ".[plots]"
+python3 examples/make_figures.py              # full benchmark set
+python3 examples/make_figures.py --data demo  # the 18-RNA demo set, faster
+```
+
+It writes three PNGs to `examples/output/figures/`:
+
+| File | What it shows |
+| --- | --- |
+| `roc.png` | Pooled out-of-fold ROC, model against the fixed-threshold baseline |
+| `pr.png` | The same for precision-recall, with **prevalence** marked as the chance level -- AUPRC's chance level is not 0.5 |
+| `delta.png` | AUROC advantage over the baseline per feature set |
+
+`delta.png` plots **differences**, not absolute AUROC, for two reasons. A
+difference has a real zero, so the bars start at the baseline honestly -- the
+alternative was a bar chart truncated at 0.70, which exaggerates every gap.
+And because every configuration is scored on the same `GroupKFold` splits, the
+fold-by-fold differences are *paired*, which says far more about whether a
+margin is real than two independent standard deviations that mostly measure
+which RNAs landed in which fold. Whiskers that cross zero mean the difference
+is not resolved at n=5, and the figure says so.
 
 ## On a cluster
 

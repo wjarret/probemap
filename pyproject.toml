@@ -36,6 +36,9 @@ probemap-featurize = "probemap.cli:main"
 [project.optional-dependencies]
 dev = ["pytest", "ruff==0.17.*"]
 autogluon = ["autogluon.tabular>=1.0"]
+# Figures are optional on purpose: a library other code imports should not
+# drag a plotting stack along. See examples/make_figures.py.
+plots = ["matplotlib>=3.6"]
 docs = [
     "mkdocs>=1.5",
     "mkdocs-material>=9.5",

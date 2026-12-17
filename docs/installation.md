@@ -148,6 +148,7 @@ The `python3 -m` form works from a source checkout too (with `src/` on
 | `dev` | `pip install -e ".[dev]"` | `pytest`, `ruff` |
 | `docs` | `pip install -e ".[docs]"` | `mkdocs`, `mkdocs-material`, `mkdocstrings[python]` |
 | `autogluon` | `pip install ".[autogluon]"` | `autogluon.tabular` |
+| `plots` | `pip install -e ".[plots]"` | `matplotlib`, for `examples/make_figures.py` |
 
 !!! note "`autogluon` extra"
     SPEC 6.1's optional AutoGluon training backend. It is a large install

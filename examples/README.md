@@ -37,9 +37,14 @@ It writes three PNGs to `examples/output/figures/`:
 
 | File | What it shows |
 | --- | --- |
-| `roc.png` | Pooled out-of-fold ROC, model against the fixed-threshold baseline |
-| `pr.png` | The same for precision-recall, with **prevalence** marked as the chance level -- AUPRC's chance level is not 0.5 |
-| `delta.png` | AUROC advantage over the baseline per feature set |
+| `roc-light.png`, `roc-dark.png` | Pooled out-of-fold ROC, model against the fixed-threshold baseline |
+| `pr-light.png`, `pr-dark.png` | The same for precision-recall, with **prevalence** marked as the chance level -- AUPRC's chance level is not 0.5 |
+| `delta-light.png`, `delta-dark.png` | AUROC advantage over the baseline per feature set |
+
+Both themes are drawn by default, because the documentation site has a dark
+mode and a white figure on a slate page is a defect. `--theme light` or
+`--theme dark` draws just one. The committed copies under `docs/assets/` were
+made with `--out docs/assets`.
 
 `delta.png` plots **differences**, not absolute AUROC, for two reasons. A
 difference has a real zero, so the bars start at the baseline honestly -- the

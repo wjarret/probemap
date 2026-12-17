@@ -42,11 +42,53 @@ with it. The gain is in the combination.
 
 AUPRC chance level here is the prevalence, 0.5924.
 
+### Figures
+
+![ROC, model against the reactivity-threshold baseline](assets/roc-light.png#only-light)
+![ROC, model against the reactivity-threshold baseline](assets/roc-dark.png#only-dark)
+
+The curves are **pooled out-of-fold**: each nucleotide is scored by the fold in
+which its RNA was held out entirely, then all 11,070 are pooled into one curve.
+A pooled AUROC is not the mean of the five fold AUROCs, which is why 0.841 here
+differs slightly from the 0.8432 in the table above — the table reports the mean
+across folds and its standard deviation, which is the number to quote.
+
+![Precision-recall, with prevalence marked as the chance level](assets/pr-light.png#only-light)
+![Precision-recall, with prevalence marked as the chance level](assets/pr-dark.png#only-dark)
+
+The horizontal rule is the **prevalence**, 0.592 — the AUPRC a coin-flip
+classifier gets on this data. AUPRC has no fixed chance level, so quoting it
+against 0.5 would overstate both the model and the baseline here.
+
+![AUROC advantage over the baseline, per feature set](assets/delta-light.png#only-light)
+![AUROC advantage over the baseline, per feature set](assets/delta-dark.png#only-dark)
+
+This one plots **differences**, not absolute AUROC, for two reasons. A
+difference has a real zero, so the bars start at the baseline honestly; absolute
+AUROC would have meant either a chart truncated at 0.70, which exaggerates every
+gap, or a zero-based one on which a 0.068 margin is invisible. And because every
+configuration is scored on the *same* `GroupKFold` splits, fold *k*'s difference
+is a matched comparison — the spread of five paired differences says far more
+about whether a margin is real than two independent standard deviations that
+largely measure which RNAs happened to land in which fold.
+
+Read it as: `mixed` clears the baseline with every fold difference on the same
+side of zero. `reactivity` alone lands on **+0.0000** — a gradient-boosted model
+given only reactivity features recovers the hand-tuned threshold and nothing
+more. `seqcontext` alone sits slightly below, but its whiskers cross zero, so at
+n=5 that difference is not resolved and the figure says so rather than letting
+the red bar claim a loss.
+
 Reproduce:
 
 ```bash
-python3 examples/getting_started.py
+python3 examples/getting_started.py            # the numbers
+pip install -e ".[plots]"
+python3 examples/make_figures.py --out docs/assets   # the figures above
 ```
+
+`matplotlib` is an optional extra, not a dependency — probemap itself draws
+nothing. See [`examples/make_figures.py`](https://github.com/wjarret/probemap/blob/main/examples/make_figures.py).
 
 ## Task B — protein binding site vs. non-site
 

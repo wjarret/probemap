@@ -12,12 +12,15 @@ tidy frames that are already plot-shaped:
 
 This script turns those into three figures:
 
-    roc.png       pooled out-of-fold ROC, model against the fixed-threshold
-                  baseline, with the chance diagonal
-    pr.png        the same for precision-recall, with prevalence as the
-                  chance level (AUPRC's chance level is NOT 0.5)
-    delta.png     AUROC advantage over the baseline per feature set, as
-                  paired per-fold differences on identical splits
+    roc-<theme>.png    pooled out-of-fold ROC, model against the fixed-
+                       threshold baseline, with the chance diagonal
+    pr-<theme>.png     the same for precision-recall, with prevalence as the
+                       chance level (AUPRC's chance level is NOT 0.5)
+    delta-<theme>.png  AUROC advantage over the baseline per feature set, as
+                       paired per-fold differences on identical splits
+
+<theme> is light and dark: the documentation site has a dark mode, and a
+white figure on a slate page is a defect, so both are drawn by default.
 
 Usage:
 
@@ -56,23 +59,41 @@ import probemap
 # --------------------------------------------------------------------------
 # Palette
 # --------------------------------------------------------------------------
-# Slots 1 and 2 of the validated categorical order, on a white surface. The
-# ordering is the colour-blind-safety mechanism, not decoration: these two
-# are the first pair of a sequence checked for CVD separation, so taking
-# "the first two" is the supported way to use it. Text never wears a series
-# colour -- labels stay in the ink tokens below and the coloured mark beside
-# them carries identity.
-SURFACE = "#ffffff"
-INK = "#191919"          # titles, primary text
-INK_2 = "#666666"        # axis labels, ticks, legend, annotations
-GRID = "#e7e7e7"         # hairline gridline, one shade off the surface
-AXIS = "#c2c2c2"         # baseline / axis rule / reference lines
-MODEL = "#257de0"        # categorical slot 1 -- the trained model
-BASELINE = "#f47230"     # categorical slot 2 -- the reactivity threshold
-WORSE = "#ec4647"        # the red pole of the blue<->red diverging pair
+# The slot ORDERING is the colour-blind-safety mechanism, not decoration:
+# these are the first two of a sequence checked for CVD separation, so
+# "take the first n" is the supported way to use it. Text never wears a
+# series colour -- labels stay in the ink tokens and the coloured mark
+# beside them carries identity.
+#
+# Both modes are *selected* steps from the same ramps -- the dark column is
+# not an inverted light column. Slots 1 and 2 of the categorical order are
+# the two series; the diverging red is the negative pole on the delta chart.
+PALETTES = {
+    "light": {
+        "surface": "#ffffff", "ink": "#191919", "ink2": "#666666",
+        "grid": "#e7e7e7", "axis": "#c2c2c2",
+        "model": "#257de0", "baseline": "#f47230", "worse": "#ec4647",
+    },
+    "dark": {
+        "surface": "#191919", "ink": "#efefef", "ink2": "#9c9c9c",
+        "grid": "#303030", "axis": "#474747",
+        "model": "#338ced", "baseline": "#e76624", "worse": "#eb6263",
+    },
+}
+
+SURFACE = INK = INK_2 = GRID = AXIS = MODEL = BASELINE = WORSE = ""
 
 LINE_W = 2.0             # thin marks
 HAIRLINE = 1.0
+
+
+def set_theme(name: str) -> None:
+    """Point the module-level colour names at one palette."""
+    global SURFACE, INK, INK_2, GRID, AXIS, MODEL, BASELINE, WORSE
+    pal = PALETTES[name]
+    SURFACE, INK, INK_2 = pal["surface"], pal["ink"], pal["ink2"]
+    GRID, AXIS = pal["grid"], pal["axis"]
+    MODEL, BASELINE, WORSE = pal["model"], pal["baseline"], pal["worse"]
 
 
 def _require_matplotlib():
@@ -89,6 +110,11 @@ def _require_matplotlib():
     matplotlib.use("Agg")  # no display on a cluster node or in CI
     import matplotlib.pyplot as plt
 
+    return plt
+
+
+def _apply_rcparams(plt) -> None:
+    """Re-read the palette into rcParams. Called once per theme."""
     plt.rcParams.update({
         "figure.facecolor": SURFACE,
         "axes.facecolor": SURFACE,
@@ -109,7 +135,6 @@ def _require_matplotlib():
         "axes.spines.top": False,
         "axes.spines.right": False,
     })
-    return plt
 
 
 def _style(ax, *, title, subtitle, xlabel, ylabel, wrap=74):
@@ -329,6 +354,9 @@ def main(argv=None):
     p.add_argument("--splits", type=int, default=5, help="CV folds (default 5)")
     p.add_argument("--out", type=Path, default=REPO / "examples" / "output" / "figures",
                    help="output directory")
+    p.add_argument("--theme", choices=("light", "dark", "both"), default="both",
+                   help="which surface to draw for (default both). The docs "
+                        "site has a dark mode, so it uses the pair.")
     args = p.parse_args(argv)
 
     plt = _require_matplotlib()
@@ -350,11 +378,21 @@ def main(argv=None):
     print(f"  {'baseline':12s} AUROC {reports['baseline'].mean('auroc'):.4f}")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    written = [
-        fig_roc(plt, reports["mixed"], reports["baseline"], desc, args.out / "roc.png"),
-        fig_pr(plt, reports["mixed"], reports["baseline"], desc, args.out / "pr.png"),
-        fig_delta(plt, reports, "baseline", desc, args.out / "delta.png"),
-    ]
+    themes = ("light", "dark") if args.theme == "both" else (args.theme,)
+    written = []
+    for theme in themes:
+        # Order matters: set_theme rebinds the colour names that
+        # _apply_rcparams and every fig_* function read.
+        set_theme(theme)
+        _apply_rcparams(plt)
+        written += [
+            fig_roc(plt, reports["mixed"], reports["baseline"], desc,
+                    args.out / f"roc-{theme}.png"),
+            fig_pr(plt, reports["mixed"], reports["baseline"], desc,
+                   args.out / f"pr-{theme}.png"),
+            fig_delta(plt, reports, "baseline", desc,
+                      args.out / f"delta-{theme}.png"),
+        ]
 
     print()
     for path in written:

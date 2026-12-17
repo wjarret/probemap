@@ -44,8 +44,8 @@ AUPRC chance level here is the prevalence, 0.5924.
 
 ### Figures
 
-![ROC, model against the reactivity-threshold baseline](assets/roc-light.png#only-light)
-![ROC, model against the reactivity-threshold baseline](assets/roc-dark.png#only-dark)
+![ROC, model against the reactivity-threshold baseline](assets/taskA-roc-light.png#only-light)
+![ROC, model against the reactivity-threshold baseline](assets/taskA-roc-dark.png#only-dark)
 
 The curves are **pooled out-of-fold**: each nucleotide is scored by the fold in
 which its RNA was held out entirely, then all 11,070 are pooled into one curve.
@@ -53,15 +53,15 @@ A pooled AUROC is not the mean of the five fold AUROCs, which is why 0.841 here
 differs slightly from the 0.8432 in the table above — the table reports the mean
 across folds and its standard deviation, which is the number to quote.
 
-![Precision-recall, with prevalence marked as the chance level](assets/pr-light.png#only-light)
-![Precision-recall, with prevalence marked as the chance level](assets/pr-dark.png#only-dark)
+![Precision-recall, with prevalence marked as the chance level](assets/taskA-pr-light.png#only-light)
+![Precision-recall, with prevalence marked as the chance level](assets/taskA-pr-dark.png#only-dark)
 
 The horizontal rule is the **prevalence**, 0.592 — the AUPRC a coin-flip
 classifier gets on this data. AUPRC has no fixed chance level, so quoting it
 against 0.5 would overstate both the model and the baseline here.
 
-![AUROC advantage over the baseline, per feature set](assets/delta-light.png#only-light)
-![AUROC advantage over the baseline, per feature set](assets/delta-dark.png#only-dark)
+![AUROC advantage over the baseline, per feature set](assets/taskA-delta-light.png#only-light)
+![AUROC advantage over the baseline, per feature set](assets/taskA-delta-dark.png#only-dark)
 
 This one plots **differences**, not absolute AUROC, for two reasons. A
 difference has a real zero, so the bars start at the baseline honestly; absolute
@@ -137,6 +137,55 @@ Reproduce (downloads ~GEO archive on first run):
 
 ```bash
 PYTHONPATH=src python3 scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
+```
+
+### Figures
+
+![ROC, model against the reactivity-threshold baseline](assets/taskB-roc-light.png#only-light)
+![ROC, model against the reactivity-threshold baseline](assets/taskB-roc-dark.png#only-dark)
+
+!!! warning "Why these AUROCs are not the ones in the table"
+    The curve pools every out-of-fold prediction into one ROC, and **HsXIST is
+    97% of the data** (18,368 of 18,965 nucleotides). So the pooled curve is
+    essentially XIST's curve — 0.594 for the model, 0.694 for the baseline —
+    while the table reports the mean over the three folds, 0.7272 and 0.7670,
+    in which the two tiny RNAs count as much as XIST does.
+
+    Both views agree on the only thing that matters here: **the baseline is
+    above the model.** But the mean-over-folds is the number to quote, and
+    neither number should be read as a stable estimate from three groups.
+
+![Precision-recall, with prevalence marked as the chance level](assets/taskB-pr-light.png#only-light)
+![Precision-recall, with prevalence marked as the chance level](assets/taskB-pr-dark.png#only-dark)
+
+The chance line sits at the prevalence, **0.200**. Against 0.5 the model's 0.259
+would look like a catastrophe; against 0.200 it is a small real gain that the
+baseline's 0.379 still beats.
+
+![AUROC advantage over the baseline, per feature set](assets/taskB-delta-light.png#only-light)
+![AUROC advantage over the baseline, per feature set](assets/taskB-delta-dark.png#only-dark)
+
+Every bar is on the losing side of zero, and the empty right half of the axis is
+the finding. Two details repay a second look:
+
+- The **top two configurations' whiskers cross zero** — full is
+  −0.0399 ± 0.0537 and no-`diffreact` is −0.0538 ± 0.0564 over three folds,
+  and each wins on one fold (+0.0196 and +0.0016 respectively, both on a
+  small RNA). At n=3 even the loss is not resolved. Reporting "the baseline
+  wins by 0.040" without that caveat overstates the evidence in the other
+  direction.
+- The ordering is monotone in how much chemistry each configuration has —
+  `seqcontext` only (−0.1335), `diffreact` only (−0.1000), no `diffreact`
+  (−0.0538), full (−0.0399). Adding features helps, consistently; it just never
+  gets back to a threshold on raw reactivity.
+
+Reproduce:
+
+```bash
+PYTHONPATH=src python3 scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
+pip install -e ".[plots]"
+PYTHONPATH=src python3 examples/make_figures.py \
+    --task b --data-dir /tmp/gse152483 --out docs/assets
 ```
 
 ### The real caveat is confounding, not leakage

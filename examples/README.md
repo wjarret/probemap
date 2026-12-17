@@ -37,9 +37,17 @@ It writes three PNGs to `examples/output/figures/`:
 
 | File | What it shows |
 | --- | --- |
-| `roc-light.png`, `roc-dark.png` | Pooled out-of-fold ROC, model against the fixed-threshold baseline |
-| `pr-light.png`, `pr-dark.png` | The same for precision-recall, with **prevalence** marked as the chance level -- AUPRC's chance level is not 0.5 |
-| `delta-light.png`, `delta-dark.png` | AUROC advantage over the baseline per feature set |
+| `<task>-roc-<theme>.png` | Pooled out-of-fold ROC, model against the fixed-threshold baseline |
+| `<task>-pr-<theme>.png` | The same for precision-recall, with **prevalence** marked as the chance level -- AUPRC's chance level is not 0.5 |
+| `<task>-delta-<theme>.png` | AUROC advantage over the baseline per feature set |
+
+`<task>` is `taskA` or `taskB`. Task B needs the GSE152483 archive, which is
+not redistributed here:
+
+```bash
+PYTHONPATH=src python3 scripts/taskb_demo.py --data-dir /tmp/gse152483 --download
+PYTHONPATH=src python3 examples/make_figures.py --task b --data-dir /tmp/gse152483
+```
 
 Both themes are drawn by default, because the documentation site has a dark
 mode and a white figure on a slate page is a defect. `--theme light` or

@@ -12,12 +12,16 @@ tidy frames that are already plot-shaped:
 
 This script turns those into three figures:
 
-    roc-<theme>.png    pooled out-of-fold ROC, model against the fixed-
-                       threshold baseline, with the chance diagonal
-    pr-<theme>.png     the same for precision-recall, with prevalence as the
-                       chance level (AUPRC's chance level is NOT 0.5)
-    delta-<theme>.png  AUROC advantage over the baseline per feature set, as
-                       paired per-fold differences on identical splits
+    <task>-roc-<theme>.png    pooled out-of-fold ROC, model against the
+                              fixed-threshold baseline, with chance marked
+    <task>-pr-<theme>.png     the same for precision-recall, with prevalence
+                              as chance (AUPRC's chance level is NOT 0.5)
+    <task>-delta-<theme>.png  AUROC advantage over the baseline per feature
+                              set, as paired per-fold differences
+
+<task> is taskA (paired vs. unpaired, ships with the repo) or taskB (protein
+binding site vs. non-site, needs the GSE152483 archive; see
+scripts/taskb_demo.py --download).
 
 <theme> is light and dark: the documentation site has a dark mode, and a
 white figure on a slate page is a defect, so both are drawn by default.
@@ -160,17 +164,19 @@ def _style(ax, *, title, subtitle, xlabel, ylabel, wrap=74):
 # --------------------------------------------------------------------------
 # Data
 # --------------------------------------------------------------------------
-def load(which: str):
+def load(which: str, n_splits: int):
     """Return (table, labels, description)."""
     if which == "demo":
         path = REPO / "examples" / "data" / "demo_rnas.csv"
         table = probemap.read_generic_table(path)
-        desc = f"{path.name} -- {table['rna_id'].nunique()} RNAs"
+        name = path.name
     else:
         d = REPO / "data" / "example" / "weeks_set"
         table = probemap.read_shape_dot_pair(d / "weeks_set.shape", d / "weeks_set.dot")
-        desc = f"Weeks benchmark set -- {table['rna_id'].nunique()} RNAs"
+        name = "Weeks benchmark set"
     labels = probemap.paired_labels_from_table(table)
+    desc = (f"{name} -- {table['rna_id'].nunique()} RNAs, "
+            f"GroupKFold({n_splits}) by RNA")
     return table, labels, desc
 
 
@@ -192,10 +198,46 @@ def evaluate_baseline(table, labels, n_splits):
     )
 
 
+def evaluate_taskb(data_dir: Path, n_jobs: int):
+    """Task B, by importing scripts/taskb_demo.py rather than re-deriving it.
+
+    That script carries ~600 lines of loading, sequence-agreement checks and
+    circularity guards for GSE152483. Reimplementing any of it here would be
+    a second place for those guards to drift out of step, so this borrows it
+    whole and only asks for the report objects it already builds.
+    """
+    sys.path.insert(0, str(REPO / "scripts"))
+    import taskb_demo as tb
+    from sklearn.model_selection import LeaveOneGroupOut
+
+    tb.require_files(data_dir, tb.RNAS)
+    full = ["reactivity", "seqcontext", "diffreact"]
+    dataset = tb.build_dataset(data_dir, tb.RNAS, full)
+
+    # The low=site baseline is omitted on purpose: AUROC is rank-based, so
+    # the two directions are exact mirrors (x and 1-x). Plotting both would
+    # put a curve at 0.233 on the figure that carries no information the
+    # 0.767 curve does not already carry.
+    entries = [
+        ("full", tb.model_recipe(dataset, full, n_jobs)),
+        ("no diffreact", tb.model_recipe(dataset, ["reactivity", "seqcontext"], n_jobs)),
+        ("diffreact only", tb.model_recipe(dataset, ["diffreact"], n_jobs)),
+        ("seqcontext only", tb.model_recipe(dataset, ["seqcontext"], n_jobs)),
+        ("baseline", probemap.ReactivityThresholdBaseline(
+            direction="high_is_positive", task=tb.TASK)),
+    ]
+    reports = tb.run_design(
+        "rna", dataset, dataset.groups, LeaveOneGroupOut(), entries, 1
+    )
+    desc = (f"GSE152483 -- {len(tb.RNAS)} RNAs, leave-one-RNA-out, "
+            f"prevalence {dataset.prevalence:.4f}")
+    return reports, desc
+
+
 # --------------------------------------------------------------------------
 # Figures
 # --------------------------------------------------------------------------
-def fig_roc(plt, model_rep, base_rep, desc, out: Path):
+def fig_roc(plt, model_rep, base_rep, desc, out: Path, *, subject: str):
     m, b = model_rep.oof, base_rep.oof
     fig, ax = plt.subplots(figsize=(6.2, 5.4))
 
@@ -213,9 +255,9 @@ def fig_roc(plt, model_rep, base_rep, desc, out: Path):
 
     _style(
         ax,
-        title="Paired vs. unpaired: ROC",
+        title=f"{subject}: ROC",
         subtitle=(f"{desc} | pooled out-of-fold predictions, "
-                  f"{len(m):,} nucleotides, GroupKFold by RNA"),
+                  f"{len(m):,} nucleotides"),
         xlabel="False positive rate",
         ylabel="True positive rate",
     )
@@ -228,7 +270,7 @@ def fig_roc(plt, model_rep, base_rep, desc, out: Path):
     return out
 
 
-def fig_pr(plt, model_rep, base_rep, desc, out: Path):
+def fig_pr(plt, model_rep, base_rep, desc, out: Path, *, subject: str):
     m, b = model_rep.oof, base_rep.oof
     prevalence = float(m["y_true"].mean())
     fig, ax = plt.subplots(figsize=(6.2, 5.4))
@@ -249,9 +291,9 @@ def fig_pr(plt, model_rep, base_rep, desc, out: Path):
 
     _style(
         ax,
-        title="Paired vs. unpaired: precision-recall",
+        title=f"{subject}: precision-recall",
         subtitle=(f"{desc} | pooled out-of-fold predictions, "
-                  f"{len(m):,} nucleotides, GroupKFold by RNA"),
+                  f"{len(m):,} nucleotides"),
         xlabel="Recall",
         ylabel="Precision",
     )
@@ -348,6 +390,13 @@ def main(argv=None):
         description="Draw ROC, PR and module-comparison figures for Task A.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    p.add_argument("--task", choices=("a", "b"), default="a",
+                   help="a: paired vs. unpaired (default). "
+                        "b: protein binding site vs. non-site, needs --data-dir.")
+    p.add_argument("--data-dir", type=Path,
+                   help="Task B only: directory holding the unpacked "
+                        "GSE152483 archive. scripts/taskb_demo.py --download "
+                        "will fetch it.")
     p.add_argument("--data", choices=("weeks", "demo"), default="weeks",
                    help="weeks: the full benchmark set (default). "
                         "demo: examples/data/demo_rnas.csv, faster.")
@@ -361,21 +410,31 @@ def main(argv=None):
 
     plt = _require_matplotlib()
 
-    table, labels, desc = load(args.data)
-    print(f"data: {desc}, {len(table):,} nucleotides, "
-          f"prevalence {labels.mean():.4f}")
+    if args.task == "b":
+        if args.data_dir is None:
+            p.error("--task b needs --data-dir (see scripts/taskb_demo.py --download)")
+        reports, desc = evaluate_taskb(args.data_dir, 1)
+        headline, baseline_key = "full", "baseline"
+        subject, prefix = "Binding site vs. non-site", "taskB"
+        print(f"data: {desc}")
+    else:
+        table, labels, desc = load(args.data, args.splits)
+        print(f"data: {desc}, {len(table):,} nucleotides, "
+              f"prevalence {labels.mean():.4f}")
+        sweep = {
+            "reactivity": ["reactivity"],
+            "seqcontext": ["seqcontext"],
+            "mixed": ["reactivity", "seqcontext"],
+        }
+        reports = {}
+        for name, modules in sweep.items():
+            reports[name] = evaluate_set(table, labels, modules, args.splits)
+        reports["baseline"] = evaluate_baseline(table, labels, args.splits)
+        headline, baseline_key = "mixed", "baseline"
+        subject, prefix = "Paired vs. unpaired", "taskA"
 
-    sweep = {
-        "reactivity": ["reactivity"],
-        "seqcontext": ["seqcontext"],
-        "mixed": ["reactivity", "seqcontext"],
-    }
-    reports = {}
-    for name, modules in sweep.items():
-        reports[name] = evaluate_set(table, labels, modules, args.splits)
-        print(f"  {name:12s} AUROC {reports[name].mean('auroc'):.4f}")
-    reports["baseline"] = evaluate_baseline(table, labels, args.splits)
-    print(f"  {'baseline':12s} AUROC {reports['baseline'].mean('auroc'):.4f}")
+    for name, rep in reports.items():
+        print(f"  {name:16s} AUROC {rep.mean('auroc'):.4f}")
 
     args.out.mkdir(parents=True, exist_ok=True)
     themes = ("light", "dark") if args.theme == "both" else (args.theme,)
@@ -386,12 +445,12 @@ def main(argv=None):
         set_theme(theme)
         _apply_rcparams(plt)
         written += [
-            fig_roc(plt, reports["mixed"], reports["baseline"], desc,
-                    args.out / f"roc-{theme}.png"),
-            fig_pr(plt, reports["mixed"], reports["baseline"], desc,
-                   args.out / f"pr-{theme}.png"),
-            fig_delta(plt, reports, "baseline", desc,
-                      args.out / f"delta-{theme}.png"),
+            fig_roc(plt, reports[headline], reports[baseline_key], desc,
+                    args.out / f"{prefix}-roc-{theme}.png", subject=subject),
+            fig_pr(plt, reports[headline], reports[baseline_key], desc,
+                   args.out / f"{prefix}-pr-{theme}.png", subject=subject),
+            fig_delta(plt, reports, baseline_key, desc,
+                      args.out / f"{prefix}-delta-{theme}.png"),
         ]
 
     print()
@@ -402,12 +461,12 @@ def main(argv=None):
             shown = path
         print(f"wrote {shown}")
 
-    delta = reports["mixed"].mean("auroc") - reports["baseline"].mean("auroc")
     print()
+    delta = reports[headline].mean("auroc") - reports[baseline_key].mean("auroc")
     if delta > 0:
-        print(f"mixed beats the baseline by +{delta:.4f} AUROC.")
+        print(f"{headline} beats the baseline by +{delta:.4f} AUROC.")
     else:
-        print(f"mixed does NOT beat the baseline: {delta:+.4f} AUROC. "
+        print(f"{headline} does NOT beat the baseline: {delta:+.4f} AUROC. "
               "That is a real outcome -- see docs/results.md.")
     return 0
 

@@ -198,7 +198,8 @@ for name, modules in SWEEP.items():
     reports[name] = probemap.evaluate(
         model, features, cv=cv, n_jobs=eval_jobs,
     )
-    print(f"[done] {name:12s} AUROC {reports[name].mean('auroc'):.4f}", flush=True)
+    print(f"[done] {name:12s} AUROC {reports[name].mean('auroc'):.4f}"
+          f"  {reports[name].model_description}", flush=True)
 
 # Same split, so the baseline is comparable row-for-row (SPEC §9.3).
 features = probemap.featurize(
@@ -207,8 +208,8 @@ features = probemap.featurize(
 reports["baseline"] = probemap.evaluate(
     probemap.ReactivityThresholdBaseline(), features, cv=cv, n_jobs=eval_jobs,
 )
-print(f"[done] {'baseline':12s} AUROC {reports['baseline'].mean('auroc'):.4f}",
-      flush=True)
+print(f"[done] {'baseline':12s} AUROC {reports['baseline'].mean('auroc'):.4f}"
+      f"  {reports['baseline'].model_description}", flush=True)
 
 table = probemap.compare(reports)
 csv_path = outdir / "comparison.csv"
@@ -219,7 +220,22 @@ print(table.to_string(index=False))
 print()
 print(f"[written] {csv_path}")
 
+# Provenance. The AUROCs above are close to worthless six months from now
+# without the model that produced them, the split they were scored on, and
+# whether the leakage guard actually fired -- and a job log is exactly where
+# you will be looking. format() carries all three, plus the per-fold table.
+reports_path = outdir / "evaluation_reports.txt"
+with open(reports_path, "w") as fh:
+    for name, rep in reports.items():
+        block = rep.format()
+        print()
+        print(f"----- {name} " + "-" * max(0, 60 - len(name)))
+        print(block, flush=True)
+        fh.write(f"----- {name} -----\n{block}\n\n")
+print(f"[written] {reports_path}")
+
 margin = reports["mixed"].mean("auroc") - reports["baseline"].mean("auroc")
+print()
 print(f"[result] mixed - baseline = {margin:+.4f} AUROC")
 PYCODE
 

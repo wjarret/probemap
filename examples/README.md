@@ -81,6 +81,18 @@ it is missing and updates it if not, repairs a missing `pip`, reinstalls
 -- which Slurm will not create for you, and whose absence kills the job before
 it can say why.
 
+The job writes two files into `results/job-<jobid>/`:
+
+| File | What it holds |
+| --- | --- |
+| `comparison.csv` | The model-vs-baseline table |
+| `evaluation_reports.txt` | For each configuration: the model that produced it, the CV splitter and grouping, whether the leakage guard fired, and the per-fold breakdown |
+
+The second one is the point of reading a log months later. AUROCs on their own
+do not say which model, which split, or whether the folds were actually
+disjoint; `EvaluationReport.format()` carries all three, and the same block is
+echoed into `logs/probemap-<jobid>.out`.
+
 Then submit, from the repository root:
 
 ```bash

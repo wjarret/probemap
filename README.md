@@ -41,7 +41,7 @@ need a worked, honest end-to-end example of the task.
 It implements two tasks:
 
 - **Task A — is this nucleotide base-paired?** Works, and beats its baseline.
-- **Task B — is this nucleotide a protein binding site?** Runs end to end on
+- **Task B — is this nucleotide a protein binding site or reactive site?** Runs end to end on
   real data, and **loses to its baseline.** That is reported, not hidden.
 
 <p align="center">

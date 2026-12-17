@@ -3,9 +3,11 @@
 # Bring the probemap environment up to date. Idempotent: run it after
 # every `git pull` and it will do only what is actually needed.
 #
-#   ./examples/update_env.sh              update in place
-#   ./examples/update_env.sh --recreate   delete the environment, rebuild
-#   ./examples/update_env.sh --no-pull    skip `git pull`
+#   ./examples/update_env.sh                  update in place
+#   ./examples/update_env.sh --recreate       delete the environment, rebuild
+#   ./examples/update_env.sh --no-pull        skip `git pull`
+#   ./examples/update_env.sh --extras plots   also install an optional extra
+#                                             (plots, dev, docs; repeatable)
 #
 # Run this on a LOGIN node, never inside a job: it downloads packages,
 # and a compute node should not be spending its allocation on that.
@@ -17,14 +19,32 @@ export MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/.micromamba}"
 
 RECREATE=0
 PULL=1
-for arg in "$@"; do
-    case "$arg" in
+EXTRAS=()
+while (( $# )); do
+    case "$1" in
         --recreate) RECREATE=1 ;;
         --no-pull)  PULL=0 ;;
-        -h|--help)  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "unknown option: $arg (try --help)" >&2; exit 2 ;;
+        --extras)
+            shift
+            [[ $# -gt 0 ]] || { echo "--extras needs a name (plots, dev, docs)" >&2; exit 2; }
+            EXTRAS+=("$1") ;;
+        # Print the header block however long it is. A hardcoded line
+        # range goes stale the moment the header grows.
+        -h|--help)
+            awk 'NR>1 && /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"
+            exit 0 ;;
+        *) echo "unknown option: $1 (try --help)" >&2; exit 2 ;;
     esac
+    shift
 done
+
+# pyproject.toml's optional-dependency groups. Nothing here is needed to run
+# the batch job; `plots` is what examples/make_figures.py wants.
+if (( ${#EXTRAS[@]} )); then
+    SPEC=".[$(IFS=,; echo "${EXTRAS[*]}")]"
+else
+    SPEC="."
+fi
 
 # Resolve the repo root from this script's own location, so it behaves the
 # same whether you run it from the repo root, from examples/, or by an
@@ -35,6 +55,7 @@ cd "$REPO"
 echo "repo        : $REPO"
 echo "environment : $ENV_NAME"
 echo "mamba root  : $MAMBA_ROOT_PREFIX"
+echo "installing  : $SPEC"
 echo
 
 [[ -f environment.yml ]] || {
@@ -110,9 +131,9 @@ if ! micromamba run -n "$ENV_NAME" python -m pip --version >/dev/null 2>&1; then
     micromamba install -y -n "$ENV_NAME" -c conda-forge pip
 fi
 
-echo "--> reinstalling probemap (editable)"
+echo "--> reinstalling probemap (editable): $SPEC"
 micromamba run -n "$ENV_NAME" python -m pip uninstall -y probemap >/dev/null 2>&1 || true
-micromamba run -n "$ENV_NAME" python -m pip install -e . --quiet
+micromamba run -n "$ENV_NAME" python -m pip install -e "$SPEC" --quiet
 echo
 
 # ---------------------------------------------------------------------

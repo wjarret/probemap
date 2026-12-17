@@ -69,9 +69,10 @@ is not resolved at n=5, and the figure says so.
 node**, and it does only what is needed:
 
 ```bash
-./examples/update_env.sh              # pull, sync the env, reinstall, verify
-./examples/update_env.sh --recreate   # delete the environment and rebuild it
-./examples/update_env.sh --no-pull    # skip the git pull
+./examples/update_env.sh                  # pull, sync the env, reinstall, verify
+./examples/update_env.sh --recreate       # delete the environment and rebuild it
+./examples/update_env.sh --no-pull        # skip the git pull
+./examples/update_env.sh --extras plots   # also install matplotlib, for make_figures.py
 ```
 
 It creates the environment from [`../environment.yml`](../environment.yml) if
